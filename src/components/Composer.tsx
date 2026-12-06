@@ -183,7 +183,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   useEffect(() => {
     if (!skillsPopoverOpen && !memoryPopoverOpen) return;
-    const onDocClick = (e: MouseEvent) => {
+    const onDocClick = (e: Event) => {
       if (skillsPopoverRef.current && !skillsPopoverRef.current.contains(e.target as Node)) {
         setSkillsPopoverOpen(false);
       }
@@ -191,8 +191,8 @@ export const Composer: React.FC<ComposerProps> = ({
         setMemoryPopoverOpen(false);
       }
     };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('pointerdown', onDocClick);
+    return () => document.removeEventListener('pointerdown', onDocClick);
   }, [skillsPopoverOpen, memoryPopoverOpen]);
 
   useEffect(() => {
@@ -442,23 +442,23 @@ export const Composer: React.FC<ComposerProps> = ({
       : Boolean(draftText.trim() || attachments.length > 0));
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-4 pt-2">
+    <div className="mx-auto w-full max-w-3xl shrink-0 px-2 pb-2 pt-1.5 sm:px-4 sm:pb-4 sm:pt-2">
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
           handleFiles(e.dataTransfer.files);
         }}
-        className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-elevated)] p-2.5 shadow-lg transition focus-within:border-[var(--accent)]/70"
+        className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-elevated)] p-2 shadow-lg transition focus-within:border-[var(--accent)]/70 sm:p-2.5"
       >
-        {/* Top Bar: Mode Switcher + Memory Control + Dedicated Model Picker */}
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-[var(--bg-secondary)] p-0.5 text-[11px]">
+        {/* Top Bar: Mode Switcher (horizontally swipeable on mobile) + Memory Control */}
+        <div className="mb-2 flex flex-col gap-1.5 px-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-1">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 overflow-x-auto rounded-xl bg-[var(--bg-secondary)] p-0.5 text-[11px] sm:flex-initial sm:flex-wrap">
               <button
                 type="button"
                 onClick={() => onChangeMode('chat')}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 transition sm:py-1 ${
                   composerMode === 'chat'
                     ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -470,7 +470,7 @@ export const Composer: React.FC<ComposerProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeMode('image')}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 transition sm:py-1 ${
                   composerMode === 'image'
                     ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -482,7 +482,7 @@ export const Composer: React.FC<ComposerProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeMode('video')}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 transition sm:py-1 ${
                   composerMode === 'video'
                     ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -494,7 +494,7 @@ export const Composer: React.FC<ComposerProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeMode('stt')}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 transition sm:py-1 ${
                   composerMode === 'stt'
                     ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -506,7 +506,7 @@ export const Composer: React.FC<ComposerProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeMode('tts')}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 transition sm:py-1 ${
                   composerMode === 'tts'
                     ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -518,7 +518,7 @@ export const Composer: React.FC<ComposerProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeMode('embedding')}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 transition sm:py-1 ${
                   composerMode === 'embedding'
                     ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -530,25 +530,25 @@ export const Composer: React.FC<ComposerProps> = ({
             </div>
 
             {composerMode === 'chat' && (
-              <div ref={memoryPopoverRef} className="relative">
+              <div ref={memoryPopoverRef} className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setMemoryPopoverOpen((v) => !v)}
                   title={memoryWarningText}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-2.5 sm:py-1 ${
                     memoryEnabled
                       ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'
                       : 'border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Brain className="h-3.5 w-3.5" />
-                  <span>
+                  <Brain className="h-3.5 w-3.5 shrink-0" />
+                  <span className="max-w-[96px] truncate sm:max-w-none">
                     {memoryEnabled ? t.memoryOnLabel(memoryCount, memoryLimit) : t.memoryOffLabel}
                   </span>
                 </button>
 
                 {memoryPopoverOpen && (
-                  <div className="absolute bottom-9 start-0 z-50 w-80 overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl animate-fade-in">
+                  <div className="fixed inset-x-3 bottom-24 z-50 mx-auto max-h-[65dvh] w-auto max-w-sm overflow-y-auto touch-scroll rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-9 sm:start-0 sm:mx-0 sm:w-80">
                     <div className="flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2.5">
                       <span className="text-xs font-bold text-[var(--text-primary)]">
                         {t.memoryControlTitle}
@@ -848,8 +848,8 @@ export const Composer: React.FC<ComposerProps> = ({
         />
 
         {/* Bottom Controls */}
-        <div className="mt-1 flex items-center justify-between px-1 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5 px-0.5 pt-1 sm:px-1">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
             {composerMode !== 'tts' && composerMode !== 'embedding' && (
               <>
                 <input
@@ -925,7 +925,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 </button>
 
                 {skillsPopoverOpen && (
-                  <div className="absolute bottom-11 start-0 z-40 w-72 overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl animate-fade-in">
+                  <div className="fixed inset-x-3 bottom-16 z-50 mx-auto max-h-[60dvh] w-auto max-w-sm overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-11 sm:start-0 sm:mx-0 sm:w-72">
                     <div className="flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2">
                       <span className="text-xs font-bold text-[var(--text-primary)]">
                         {t.skillsLabel}
@@ -942,7 +942,7 @@ export const Composer: React.FC<ComposerProps> = ({
                       </button>
                     </div>
 
-                    <div className="max-h-60 space-y-1 overflow-y-auto p-1.5">
+                    <div className="touch-scroll max-h-56 space-y-1 overflow-y-auto p-1.5 sm:max-h-60">
                       {skills.map((skill) => {
                         const active = activeSkillIds.includes(skill.id);
                         const label = language === 'en' && skill.nameEn ? skill.nameEn : skill.name;
@@ -1033,7 +1033,7 @@ export const Composer: React.FC<ComposerProps> = ({
         </div>
       </div>
 
-      <div className="mt-1.5 space-y-0.5 text-center text-[11px] text-[var(--text-muted)]">
+      <div className="mt-1.5 hidden space-y-0.5 text-center text-[11px] text-[var(--text-muted)] sm:block">
         {composerMode === 'chat' && (
           <div className={memoryEnabled ? 'text-amber-500/90' : 'text-[var(--text-muted)]'}>
             {memoryWarningText}

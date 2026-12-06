@@ -130,10 +130,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-sm animate-fade-in sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-color)] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-color)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
               <KeyRound className="h-5 w-5" />
@@ -181,7 +181,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="touch-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
           {activeTab === 'connection' ? (
             <>
               {/* Emergency Notice */}
@@ -256,7 +256,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <ExternalLink className="h-3 w-3" />
                   </button>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative flex-1">
                     <input
                       type={showKey ? 'text' : 'password'}
@@ -278,7 +278,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     disabled={testing}
                     onClick={handleTestConnection}
-                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                    className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-60"
                   >
                     <Activity className={`h-4 w-4 ${testing ? 'animate-spin' : ''}`} />
                     <span>{testing ? t.testingConnection : t.testConnection}</span>
@@ -318,7 +318,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {t.backupProfilesTitle}
                   </span>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     type="text"
                     value={newProfileName}
@@ -330,7 +330,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={handleAddProfile}
                     disabled={!draft.apiKey.trim()}
-                    className="flex items-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                    className="flex items-center justify-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg-hover)] disabled:opacity-40"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{t.saveAsProfile}</span>
@@ -393,7 +393,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ) : (
             <>
               {/* Language Switcher */}
-              <div className="flex items-center justify-between rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-3.5 text-xs">
                 <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                   <Languages className="h-4 w-4 text-[var(--accent)]" />
                   <span>{t.languageLabel}</span>
@@ -428,7 +428,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={newModelId}
                     onChange={(e) => setNewModelId(e.target.value)}
                     placeholder={t.addCustomModelPlaceholder}
-                    className="flex-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2 font-mono text-xs outline-none focus:border-[var(--accent)]"
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2 font-mono text-xs outline-none focus:border-[var(--accent)]"
                   />
                   <button
                     type="button"

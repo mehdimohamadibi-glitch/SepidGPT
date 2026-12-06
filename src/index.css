@@ -52,12 +52,30 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
   margin: 0;
   padding: 0;
   font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Electron custom titlebar drag region */
@@ -90,6 +108,8 @@ body,
 
 /* Markdown & BiDi typography */
 .markdown-body {
+  max-width: 100%;
+  min-width: 0;
   line-height: 2;
   font-size: 0.95rem;
   word-wrap: break-word;

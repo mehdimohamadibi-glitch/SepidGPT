@@ -231,7 +231,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     nationalServerShort: 'نت ملی (gapgpt.ir)',
     cdnCustomShort: 'CDN / سفارشی',
     welcomeTitle: 'چطور می‌توانم کمکتان کنم؟',
-    welcomeSubtitle: 'کلاینت دسکتاپ MeliGPT برای استفاده پایدار از مدل‌های GPT، Claude و Gemini در شرایط نت ملی',
+    welcomeSubtitle: 'دستیار هوشمند MeliGPT برای استفاده پایدار از مدل‌های GPT، Claude و Gemini در شرایط نت ملی',
     quickSetupTitle: 'راه‌اندازی سریع (آماده برای شرایط اضطراری)',
     quickSetupStep1: 'کلید API خود را از پنل گپ‌جی‌پی‌تی دریافت کنید.',
     quickSetupStep2: 'در تنظیمات برنامه کلید را وارد و سرور مستقیم ایران را انتخاب کنید.',

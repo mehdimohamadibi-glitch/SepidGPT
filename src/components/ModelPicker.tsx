@@ -79,7 +79,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
+    const onDocClick = (e: Event) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
@@ -87,10 +87,10 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('pointerdown', onDocClick);
     window.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('pointerdown', onDocClick);
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -243,10 +243,10 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
               e.stopPropagation();
               onToggleFavorite(model.id);
             }}
-            className={`rounded p-1 transition ${
+            className={`rounded p-1.5 transition ${
               isFav
                 ? 'text-amber-400'
-                : 'text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:text-amber-400'
+                : 'text-[var(--text-muted)] opacity-100 hover:text-amber-400 md:opacity-0 md:group-hover:opacity-100'
             }`}
           >
             <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
@@ -268,7 +268,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
         }`}
       >
         <Cpu className={size === 'md' ? 'h-4 w-4 text-[var(--accent)]' : 'h-3.5 w-3.5 text-[var(--accent)]'} />
-        <span className={`max-w-[170px] truncate font-mono ${size === 'md' ? 'text-xs' : 'text-[11px]'}`} dir="ltr">
+        <span className={`max-w-[120px] truncate font-mono sm:max-w-[170px] ${size === 'md' ? 'text-xs' : 'text-[11px]'}`} dir="ltr">
           {activeModel.id}
         </span>
         <span className="hidden rounded bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] sm:inline">
@@ -278,13 +278,18 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
       </button>
 
       {open && (
-        <div
-          className={`${
-            placement === 'up'
-              ? 'absolute bottom-11 end-0 z-50'
-              : 'fixed start-3 top-[50px] z-50'
-          } flex max-h-[70vh] w-[min(90vw,410px)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl animate-fade-in`}
-        >
+        <>
+          <div
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px] sm:hidden"
+          />
+          <div
+            className={`${
+              placement === 'up'
+                ? 'fixed inset-x-3 bottom-16 z-50 mx-auto sm:mx-0 sm:inset-x-auto sm:absolute sm:bottom-11 sm:end-0'
+                : 'fixed start-3 top-[52px] z-50 sm:top-[50px]'
+            } flex max-h-[68dvh] w-auto max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl sm:max-h-[70vh] sm:w-[410px]`}
+          >
           {/* Header & Sync */}
           <div className="flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2.5">
             <span className="text-xs font-bold text-[var(--text-primary)]">{t.selectModel}</span>
@@ -309,7 +314,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
             <div className="flex items-center gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs">
               <Search className="h-3.5 w-3.5 text-[var(--text-muted)]" />
               <input
-                autoFocus
+                autoFocus={typeof window !== 'undefined' && window.innerWidth >= 768}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -337,7 +342,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
           </div>
 
           {/* Model List */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-2">
+          <div className="touch-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
             {filteredModels.length === 0 ? (
               <div className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
                 {t.noModelsMatch}
@@ -394,6 +399,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
             <div className="text-[10px] text-[var(--text-muted)]">{t.modelSwitchMemoryNote}</div>
           </div>
         </div>
+        </>
       )}
     </div>
   );

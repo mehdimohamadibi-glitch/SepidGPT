@@ -10,6 +10,12 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
     backgroundColor: '#141416'
+  },
+  plugins: {
+    SystemBars: {
+      insetsHandling: 'native',
+      style: 'DARK'
+    }
   }
 };
 

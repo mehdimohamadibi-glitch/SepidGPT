@@ -108,13 +108,13 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
 
     if (isUser) {
       return (
-        <div className="group flex justify-start py-2 animate-fade-in">
-          <div className="flex w-full max-w-3xl items-start gap-3">
-            <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-              <User className="h-4 w-4" />
+        <div className="group flex justify-start py-1.5 sm:py-2 animate-fade-in">
+          <div className="flex w-full max-w-3xl items-start gap-2 sm:gap-3">
+            <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 sm:h-8 sm:w-8">
+              <User className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="rounded-2xl bg-[var(--user-bubble)] px-4 py-3 text-[var(--text-primary)] shadow-sm">
+              <div className="rounded-2xl bg-[var(--user-bubble)] px-3 py-2.5 text-[var(--text-primary)] shadow-sm sm:px-4 sm:py-3">
                 {message.attachments && message.attachments.length > 0 && (
                   <div className="mb-2.5 flex flex-wrap gap-2">
                     {message.attachments.map((att) =>
@@ -205,7 +205,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
               </div>
 
               {!editing && (
-                <div className="mt-1 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                <div className="mt-1 flex items-center gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
                   <button
                     type="button"
                     onClick={handleCopy}
@@ -238,13 +238,13 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     }
 
     return (
-      <div className="group flex justify-start py-3 animate-fade-in">
-        <div className="flex w-full max-w-3xl items-start gap-3">
-          <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/30">
+      <div className="group flex justify-start py-2.5 sm:py-3 animate-fade-in">
+        <div className="flex w-full max-w-3xl items-start gap-2 sm:gap-3">
+          <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/30 sm:h-8 sm:w-8">
             {message.isStreaming ? (
-              <Sparkles className="h-4 w-4 animate-pulse" />
+              <Sparkles className="h-3.5 w-3.5 animate-pulse sm:h-4 sm:w-4" />
             ) : (
-              <Bot className="h-4 w-4" />
+              <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             )}
           </div>
 
@@ -319,7 +319,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                             alt={img.prompt}
                             className="max-h-96 w-full object-contain transition group-hover/img:brightness-95"
                           />
-                          <div className="absolute top-2 end-2 flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] text-white opacity-0 transition group-hover/img:opacity-100">
+                          <div className="absolute top-2 end-2 flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] text-white opacity-90 transition md:opacity-0 md:group-hover/img:opacity-100">
                             <Maximize2 className="h-3.5 w-3.5" />
                             <span>{t.fullscreen}</span>
                           </div>
@@ -439,7 +439,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                 )}
 
                 {!message.isStreaming && message.content && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                  <div className="mt-2 flex flex-wrap items-center gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
                     <button
                       type="button"
                       onClick={handleCopy}

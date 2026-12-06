@@ -9,7 +9,7 @@ import {
   ZoomOut
 } from 'lucide-react';
 import { Translations } from '../i18n/translations';
-import { desktopBridge } from '../services/bridge';
+import { desktopBridge, isElectron } from '../services/bridge';
 
 interface ImageLightboxModalProps {
   image: { url: string; caption?: string } | null;
@@ -150,9 +150,10 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
     applyZoomAtPoint(zoom * factor, e.clientX, e.clientY);
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
+    (e.currentTarget as HTMLDivElement).setPointerCapture?.(e.pointerId);
     setIsDragging(true);
     didDragRef.current = false;
     dragStartRef.current = {
@@ -161,7 +162,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
     };
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
     const nextX = e.clientX - dragStartRef.current.x;
     const nextY = e.clientY - dragStartRef.current.y;
@@ -171,7 +172,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
     setPan({ x: nextX, y: nextY });
   };
 
-  const handleMouseUp = () => {
+  const handlePointerUp = () => {
     setIsDragging(false);
   };
 
@@ -179,19 +180,19 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
     <div
       ref={containerRef}
       className={`titlebar-no-drag fixed inset-0 z-50 flex flex-col bg-black/92 backdrop-blur-md animate-fade-in select-none ${
-        isFullscreen ? '' : 'pt-[46px]'
+        isElectron() && !isFullscreen ? 'pt-[46px]' : ''
       }`}
     >
       {/* Top Toolbar */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="titlebar-no-drag flex items-center justify-between border-b border-white/10 bg-black/50 px-4 py-2.5 text-white"
+        className="titlebar-no-drag flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-2.5 py-2 text-white sm:px-4 sm:py-2.5"
       >
-        <div className="min-w-0 flex-1 truncate text-xs text-zinc-300">
+        <div className="hidden min-w-0 flex-1 truncate text-xs text-zinc-300 sm:block">
           {image.caption || t.zoomImage}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-1 sm:flex-initial sm:gap-1.5">
           <button
             type="button"
             onClick={() => applyZoomAtPoint(zoom / 1.25)}
@@ -229,20 +230,21 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? t.exitFullscreen : t.fullscreen}
-            className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
+            className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20 sm:px-3"
           >
             {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            <span>{isFullscreen ? t.exitFullscreen : t.fullscreen}</span>
+            <span className="hidden sm:inline">{isFullscreen ? t.exitFullscreen : t.fullscreen}</span>
           </button>
 
           <button
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            title={t.saveImage}
+            className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50 sm:px-3"
           >
             <Download className="h-4 w-4" />
-            <span>{saving ? t.savingImage : t.saveImage}</span>
+            <span className="hidden sm:inline">{saving ? t.savingImage : t.saveImage}</span>
           </button>
 
           <button
@@ -259,16 +261,16 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
       <div
         ref={viewportRef}
         onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onClick={(e) => {
           if (e.target === viewportRef.current && !didDragRef.current) {
             handleClose();
           }
         }}
-        className={`flex flex-1 items-center justify-center overflow-hidden p-4 ${
+        className={`flex flex-1 touch-none items-center justify-center overflow-hidden p-4 ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >

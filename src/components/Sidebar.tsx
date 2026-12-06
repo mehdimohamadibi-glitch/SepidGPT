@@ -134,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const activeSkillsCount = settings.activeSkillIds?.length || 0;
 
   return (
-    <aside className="fixed inset-y-0 start-0 z-40 flex h-full w-72 shrink-0 flex-col border-e border-[var(--border-color)] bg-[var(--bg-secondary)] shadow-2xl transition-all md:static md:z-auto md:shadow-none">
+    <aside className="fixed inset-y-0 start-0 z-40 flex h-full w-[min(85vw,18rem)] shrink-0 flex-col border-e border-[var(--border-color)] bg-[var(--bg-secondary)] shadow-2xl transition-all md:static md:z-auto md:w-72 md:shadow-none">
       {/* Sidebar Header */}
       <div className="flex items-center justify-between px-3.5 pt-3 pb-1">
         {showTrash ? (
@@ -180,7 +180,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto px-2 py-1">
+          <div className="touch-scroll min-h-0 flex-1 overflow-y-auto px-2 py-1">
             {trashedChats.length === 0 ? (
               <div className="px-3 py-10 text-center text-xs text-[var(--text-muted)]">
                 {t.trashEmpty}
@@ -264,7 +264,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {/* Chat List */}
-          <div className="flex-1 overflow-y-auto px-2 py-1">
+          <div className="touch-scroll min-h-0 flex-1 overflow-y-auto px-2 py-1">
             {grouped.length === 0 ? (
               <div className="px-3 py-8 text-center text-xs text-[var(--text-muted)]">
                 {search ? t.noChatsFound : t.noChatsYet}
@@ -334,7 +334,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           </div>
 
                           {!isEditing && (
-                            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                            <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
                               <button
                                 type="button"
                                 title={chat.pinned ? t.unpinChat : t.pinChat}
