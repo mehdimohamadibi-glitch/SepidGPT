@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MeliGPT</string>
+    <string name="title_activity_main">MeliGPT</string>
+    <string name="package_name">ir.meligpt.app</string>
+    <string name="custom_url_scheme">ir.meligpt.app</string>
+</resources>
