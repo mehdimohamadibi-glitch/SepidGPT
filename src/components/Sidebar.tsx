@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Check,
   Download,
+  GitBranch,
   KeyRound,
   MessageSquare,
   Moon,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, ChatSession } from '../types';
 import { Translations } from '../i18n/translations';
+import { GITHUB_REPO_URL, desktopBridge } from '../services/bridge';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -39,6 +42,7 @@ interface SidebarProps {
   onRenameChat: (chatId: string, newTitle: string) => void;
   onExportChat: (chatId: string) => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
   onOpenSkills: () => void;
   onToggleTheme: () => void;
   onCloseMobile: () => void;
@@ -73,6 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRenameChat,
   onExportChat,
   onOpenSettings,
+  onOpenGuide,
   onOpenSkills,
   onToggleTheme,
   onCloseMobile
@@ -452,14 +457,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
 
         {/* Actions Row */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenSettings}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
           >
             <Settings className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span>{t.settingsAndApiKey}</span>
+            <span className="truncate">{t.settingsAndApiKey}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            title={t.usageGuideBtn}
+            className="flex items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--accent)]"
+          >
+            <BookOpen className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => desktopBridge.openExternal(GITHUB_REPO_URL)}
+            title="GitHub"
+            className="flex items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--accent)]"
+          >
+            <GitBranch className="h-4 w-4" />
           </button>
           <button
             type="button"

@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  BookOpen,
   CheckCircle2,
   ExternalLink,
   Eye,
   EyeOff,
+  GitBranch,
   Globe,
-  KeyRound,
   Languages,
   Plus,
   ShieldAlert,
@@ -24,10 +25,15 @@ import {
 } from '../types';
 import { ENDPOINT_PRESETS, SYSTEM_PROMPT_PRESETS } from '../constants/models';
 import { Translations } from '../i18n/translations';
-import { desktopBridge } from '../services/bridge';
+import { GITHUB_REPO_URL, desktopBridge } from '../services/bridge';
+import { UsageGuideSection } from './UsageGuideSection';
+import sepidLogo from '../assets/sepid-logo.png';
+
+export type SettingsTab = 'connection' | 'behavior' | 'guide';
 
 interface SettingsModalProps {
   isOpen: boolean;
+  initialTab?: SettingsTab;
   settings: AppSettings;
   t: Translations;
   onClose: () => void;
@@ -36,6 +42,7 @@ interface SettingsModalProps {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
+  initialTab = 'connection',
   settings,
   t,
   onClose,
@@ -47,7 +54,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newProfileName, setNewProfileName] = useState('');
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
-  const [activeTab, setActiveTab] = useState<'connection' | 'behavior'>('connection');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraft(settings);
+      setActiveTab(initialTab);
+      setTestResult(null);
+    }
+  }, [isOpen, initialTab, settings]);
 
   if (!isOpen) return null;
 
@@ -135,9 +150,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-color)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <KeyRound className="h-5 w-5" />
-            </div>
+            <img
+              src={sepidLogo}
+              alt="SepidGPT"
+              className="h-9 w-9 shrink-0 rounded-xl object-contain shadow-sm"
+            />
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">{t.settingsTitle}</h2>
               <p className="text-xs text-[var(--text-muted)]">{t.settingsSubtitle}</p>
@@ -153,36 +170,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-5 pt-2">
+        <div className="grid shrink-0 grid-cols-3 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-1.5 pt-1.5 sm:flex sm:px-5 sm:pt-2">
           <button
             type="button"
             onClick={() => setActiveTab('connection')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 border-b-2 px-1.5 py-2.5 text-[11px] font-semibold transition sm:justify-start sm:gap-2 sm:px-4 sm:text-xs ${
               activeTab === 'connection'
                 ? 'border-[var(--accent)] text-[var(--accent)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Globe className="h-4 w-4" />
-            <span>{t.tabConnection}</span>
+            <Globe className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span className="truncate sm:hidden">{isEn ? 'API Key' : 'اتصال و کلید'}</span>
+            <span className="hidden sm:inline">{t.tabConnection}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('behavior')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 border-b-2 px-1.5 py-2.5 text-[11px] font-semibold transition sm:justify-start sm:gap-2 sm:px-4 sm:text-xs ${
               activeTab === 'behavior'
                 ? 'border-[var(--accent)] text-[var(--accent)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Sliders className="h-4 w-4" />
-            <span>{t.tabBehavior}</span>
+            <Sliders className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span className="truncate sm:hidden">{isEn ? 'Settings' : 'مدل و ظاهر'}</span>
+            <span className="hidden sm:inline">{t.tabBehavior}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('guide')}
+            className={`flex items-center justify-center gap-1.5 border-b-2 px-1.5 py-2.5 text-[11px] font-semibold transition sm:justify-start sm:gap-2 sm:px-4 sm:text-xs ${
+              activeTab === 'guide'
+                ? 'border-[var(--accent)] text-[var(--accent)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span className="truncate sm:hidden">{isEn ? 'Guide' : 'راهنما'}</span>
+            <span className="hidden sm:inline">{t.tabGuide}</span>
           </button>
         </div>
 
         {/* Body */}
         <div className="touch-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
-          {activeTab === 'connection' ? (
+          {activeTab === 'guide' ? (
+            <UsageGuideSection
+              language={draft.language || 'fa'}
+              t={t}
+              onGoToConnection={() => setActiveTab('connection')}
+            />
+          ) : activeTab === 'connection' ? (
             <>
               {/* Emergency Notice */}
               <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs leading-6 text-emerald-700 dark:text-emerald-300">
@@ -388,6 +426,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>{t.usageStatsLink}</span>
                   <ExternalLink className="h-3 w-3" />
                 </button>
+                <span>•</span>
+                <button
+                  type="button"
+                  onClick={() => desktopBridge.openExternal(GITHUB_REPO_URL)}
+                  className="flex items-center gap-1 hover:text-[var(--accent)]"
+                >
+                  <GitBranch className="h-3 w-3" />
+                  <span>{t.openGithubBtn}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </button>
               </div>
             </>
           ) : (
@@ -578,21 +626,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-[var(--border-color)] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--border-color)] px-4 py-3 sm:px-5 sm:py-3.5">
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+            onClick={() => desktopBridge.openExternal(GITHUB_REPO_URL)}
+            className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-medium text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            {t.cancel}
+            <GitBranch className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span>GitHub</span>
           </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[var(--accent-hover)]"
-          >
-            {t.saveSettings}
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[var(--accent-hover)]"
+            >
+              {t.saveSettings}
+            </button>
+          </div>
         </div>
       </div>
     </div>

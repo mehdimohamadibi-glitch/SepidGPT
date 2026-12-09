@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Attachment, Language, ModelOption, SkillItem } from '../types';
 import { Translations } from '../i18n/translations';
+import { isMobileDevice } from '../services/bridge';
 import { ModelPicker } from './ModelPicker';
 
 export type ComposerMode = 'chat' | 'image' | 'video' | 'stt' | 'tts' | 'embedding';
@@ -165,6 +166,7 @@ export const Composer: React.FC<ComposerProps> = ({
   const [memoryPopoverOpen, setMemoryPopoverOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [mobileInputMode, setMobileInputMode] = useState(() => isMobileDevice());
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -196,7 +198,10 @@ export const Composer: React.FC<ComposerProps> = ({
   }, [skillsPopoverOpen, memoryPopoverOpen]);
 
   useEffect(() => {
+    const onResize = () => setMobileInputMode(isMobileDevice());
+    window.addEventListener('resize', onResize);
     return () => {
+      window.removeEventListener('resize', onResize);
       if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
@@ -335,6 +340,8 @@ export const Composer: React.FC<ComposerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // On mobile/Android virtual keyboards, Enter inserts a newline; sending is explicit via the Send button
+    if (isMobileDevice()) return;
     if (sendOnEnter && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
@@ -431,6 +438,8 @@ export const Composer: React.FC<ComposerProps> = ({
     ? t.placeholderTts
     : composerMode === 'embedding'
     ? t.placeholderEmbedding
+    : mobileInputMode
+    ? t.placeholderChatMobile
     : t.placeholderChat;
 
   const canSend =
@@ -843,6 +852,7 @@ export const Composer: React.FC<ComposerProps> = ({
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           dir="auto"
+          enterKeyHint={mobileInputMode || !sendOnEnter ? 'enter' : 'send'}
           placeholder={placeholderText}
           className="max-h-48 w-full resize-none bg-transparent px-2 py-1.5 text-[0.95rem] leading-7 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
         />

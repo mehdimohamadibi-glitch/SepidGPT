@@ -1,26 +1,27 @@
 {
-  "name": "meligpt-desktop",
+  "name": "sepidgpt",
   "version": "1.0.0",
-  "description": "MeliGPT - Modern Persian-first Desktop AI Client for GapGPT API (National Internet / Emergency Ready)",
-  "main": "dist-electron/main.js",
+  "description": "SepidGPT (سپید جی‌پی‌تی) — Lightweight Desktop (Tauri) & Android (Capacitor) AI Client for GapGPT API",
   "author": "MaTiN",
   "license": "MIT",
   "scripts": {
-    "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
-    "build:renderer": "tsc && vite build",
-    "build:electron": "tsc -p tsconfig.electron.json",
-    "build": "npm run build:renderer && npm run build:electron",
-    "preview:electron": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win",
-    "android:sync": "npm run build:renderer && npx cap sync android",
+    "dev": "vite",
+    "dev:tauri": "tauri dev",
+    "build": "tsc && vite build",
+    "tauri": "tauri",
+    "build:tauri": "tauri build",
+    "android:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
     "@capacitor/core": "^9.1.0",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@fontsource/vazirmatn": "^5.2.5",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.21",
     "lucide-react": "^0.475.0",
@@ -35,43 +36,15 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^22.13.5",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "concurrently": "^9.1.2",
-    "electron": "^34.2.0",
-    "electron-builder": "^25.1.8",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.3",
-    "vite": "^6.1.1",
-    "wait-on": "^8.0.2"
-  },
-  "build": {
-    "appId": "ir.meligpt.desktop",
-    "productName": "MeliGPT",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "dist-electron/**/*",
-      "build/icon.png",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ],
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
-    }
+    "vite": "^6.1.1"
   }
 }

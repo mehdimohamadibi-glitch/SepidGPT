@@ -81,7 +81,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     const handleDownloadImage = async (url: string, idx: number) => {
       setSavingUrl(url);
       try {
-        await desktopBridge.saveImage(url, `meligpt-${Date.now()}-${idx + 1}.png`);
+        await desktopBridge.saveImage(url, `sepidgpt-${Date.now()}-${idx + 1}.png`);
       } finally {
         setSavingUrl(null);
       }
@@ -90,7 +90,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     const handleDownloadVideo = async (url: string, idx: number) => {
       setSavingUrl(url);
       try {
-        await desktopBridge.saveVideo(url, `meligpt-video-${Date.now()}-${idx + 1}.mp4`);
+        await desktopBridge.saveVideo(url, `sepidgpt-video-${Date.now()}-${idx + 1}.mp4`);
       } finally {
         setSavingUrl(null);
       }
@@ -100,7 +100,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
       setSavingUrl(url);
       try {
         const ext = format === 'wav' ? 'wav' : format === 'opus' ? 'ogg' : 'mp3';
-        await desktopBridge.saveAudio(url, `meligpt-audio-${Date.now()}-${idx + 1}.${ext}`);
+        await desktopBridge.saveAudio(url, `sepidgpt-audio-${Date.now()}-${idx + 1}.${ext}`);
       } finally {
         setSavingUrl(null);
       }
@@ -250,7 +250,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
 
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-              <span className="font-semibold text-[var(--text-secondary)]">MeliGPT</span>
+              <span className="font-semibold text-[var(--text-secondary)]">SepidGPT</span>
               {message.model && (
                 <span className="rounded-md border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-[11px]" dir="ltr">
                   {message.model}

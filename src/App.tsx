@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  HelpCircle,
   Languages,
   PanelRightClose,
   PanelRightOpen,
@@ -31,16 +32,17 @@ import {
   modelSupportsVision
 } from './constants/models';
 import { TRANSLATIONS } from './i18n/translations';
-import { desktopBridge, isElectron } from './services/bridge';
+import { desktopBridge } from './services/bridge';
 import { Sidebar } from './components/Sidebar';
 import { WelcomeView } from './components/WelcomeView';
 import { MessageItem } from './components/MessageItem';
 import { Composer, ComposerMode } from './components/Composer';
-import { SettingsModal } from './components/SettingsModal';
+import { SettingsModal, SettingsTab } from './components/SettingsModal';
 import { ModelPicker } from './components/ModelPicker';
 import { SkillsModal } from './components/SkillsModal';
 import { DeleteChatModal } from './components/DeleteChatModal';
 import { ImageLightboxModal } from './components/ImageLightboxModal';
+import sepidLogo from './assets/sepid-logo.png';
 
 function createId(prefix = 'id'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -131,7 +133,13 @@ export function App() {
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('connection');
   const [skillsOpen, setSkillsOpen] = useState(false);
+
+  const openSettingsModal = useCallback((tab: SettingsTab = 'connection') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }, []);
   const [pendingDeleteChatId, setPendingDeleteChatId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{ url: string; caption?: string } | null>(null);
   const [connectionOk, setConnectionOk] = useState<boolean | null>(null);
@@ -203,19 +211,28 @@ export function App() {
       }
       loadedRef.current = true;
 
-      // Silently refresh GapGPT models & status on startup if key exists
+      // Silently refresh GapGPT models & status on startup if key exists, else show friendly guide once
       if (loadedSettings.apiKey.trim()) {
         syncModelsFromApi(loadedSettings, false);
+      } else {
+        try {
+          if (!localStorage.getItem('sepidgpt_guide_seen_v1')) {
+            localStorage.setItem('sepidgpt_guide_seen_v1', '1');
+            openSettingsModal('guide');
+          }
+        } catch {
+          // Ignore storage error
+        }
       }
     })();
-  }, [syncModelsFromApi]);
+  }, [syncModelsFromApi, openSettingsModal]);
 
   // Persist chats when changed + flush immediately on unload
   useEffect(() => {
     if (!loadedRef.current) return;
     const timer = setTimeout(() => {
       desktopBridge.saveChats(chats);
-    }, 200);
+    }, 450);
     return () => clearTimeout(timer);
   }, [chats]);
 
@@ -1125,18 +1142,14 @@ export function App() {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      {/* Unified Titlebar: reserve physical right 148px on Windows Electron only */}
-      <header
-        className={`titlebar-drag flex shrink-0 items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] ${
-          isElectron() ? 'h-[46px] pl-3.5 pr-[148px]' : 'h-12 px-2.5 sm:h-[46px] sm:px-3'
-        }`}
-      >
+      {/* Header */}
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 sm:h-[48px] sm:px-3.5">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
             title={sidebarOpen ? t.toggleSidebarClose : t.toggleSidebarOpen}
-            className="titlebar-no-drag flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             {sidebarOpen ? (
               <PanelRightClose className="h-[18px] w-[18px]" />
@@ -1146,9 +1159,11 @@ export function App() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white shadow-sm sm:h-6 sm:w-6">
-              {settings.language === 'en' ? 'M' : 'م'}
-            </div>
+            <img
+              src={sepidLogo}
+              alt="SepidGPT"
+              className="h-7 w-7 shrink-0 rounded-lg object-contain shadow-sm"
+            />
             <span className="whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">{t.appTitle}</span>
           </div>
 
@@ -1157,7 +1172,7 @@ export function App() {
             type="button"
             onClick={handleToggleLanguage}
             title={t.languageLabel}
-            className="titlebar-no-drag flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--text-primary)] sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-xs"
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--text-primary)] sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-xs"
           >
             <Languages className="h-3.5 w-3.5 text-[var(--accent)] sm:h-4 sm:w-4" />
             <span>{settings.language === 'fa' ? 'FA' : 'EN'}</span>
@@ -1183,12 +1198,12 @@ export function App() {
         </div>
 
         {/* End side actions */}
-        <div className="titlebar-no-drag flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => openSettingsModal('connection')}
             title={t.settingsAndApiKey}
-            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs ${
+            className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px] font-medium sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
               !settings.apiKey
                 ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
                 : connectionOk === false
@@ -1221,18 +1236,27 @@ export function App() {
 
           <button
             type="button"
+            onClick={() => openSettingsModal('guide')}
+            title={t.usageGuideBtn}
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] sm:h-9 sm:w-9"
+          >
+            <HelpCircle className="h-[18px] w-[18px]" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveChatId(null)}
             title={`${t.newChat} (Ctrl+N)`}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
           >
             <Plus className="h-[18px] w-[18px]" />
           </button>
 
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => openSettingsModal('connection')}
             title={t.settingsAndApiKey}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
           >
             <Settings className="h-[18px] w-[18px]" />
           </button>
@@ -1286,7 +1310,8 @@ export function App() {
             )
           }
           onExportChat={handleExportChat}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => openSettingsModal('connection')}
+          onOpenGuide={() => openSettingsModal('guide')}
           onOpenSkills={() => setSkillsOpen(true)}
           onToggleTheme={handleToggleTheme}
           onCloseMobile={() => setSidebarOpen(false)}
@@ -1300,7 +1325,8 @@ export function App() {
               baseUrl={settings.baseUrl}
               language={settings.language || 'fa'}
               t={t}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={() => openSettingsModal('connection')}
+              onOpenGuide={() => openSettingsModal('guide')}
               onSelectPrompt={(prompt) => setDraftText(prompt)}
             />
           ) : (
@@ -1381,15 +1407,16 @@ export function App() {
             onSyncModels={() => syncModelsFromApi(settings, true)}
             onSend={handleSend}
             onStop={handleStopStream}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => openSettingsModal('connection')}
           />
         </main>
       </div>
 
-      {/* Settings Modal */}
+      {/* Settings & Usage Guide Modal */}
       {settingsOpen && (
         <SettingsModal
           isOpen={settingsOpen}
+          initialTab={settingsTab}
           settings={settings}
           t={t}
           onClose={() => setSettingsOpen(false)}

@@ -1,12 +1,15 @@
 node_modules/
 dist/
-dist-electron/
 release/
 *.log
 .DS_Store
 Thumbs.db
 .env
 .env.local
+
+# Tauri build & generated artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
 
 # Android / Capacitor build & local artifacts
 android/.gradle/
@@ -19,4 +22,3 @@ android/app/src/main/assets/public/
 *.ap_
 *.jks
 *.keystore
-

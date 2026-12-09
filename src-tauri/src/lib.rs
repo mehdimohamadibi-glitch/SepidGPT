@@ -1,0 +1,74 @@
+use std::fs;
+use std::path::PathBuf;
+use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
+
+fn resolve_store_path(app: &tauri::AppHandle, filename: &str) -> Result<PathBuf, String> {
+    match filename {
+        "settings.json" | "chats.json" => {
+            let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+            Ok(dir.join(filename))
+        }
+        _ => Err("Unsupported store filename".to_string()),
+    }
+}
+
+#[tauri::command]
+fn read_store_file(app: tauri::AppHandle, filename: String) -> Result<Option<String>, String> {
+    let path = resolve_store_path(&app, &filename)?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    Ok(Some(content))
+}
+
+#[tauri::command]
+fn write_store_file(app: tauri::AppHandle, filename: String, contents: String) -> Result<(), String> {
+    let path = resolve_store_path(&app, &filename)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let temp_path = path.with_extension("json.tmp");
+    fs::write(&temp_path, &contents).map_err(|e| e.to_string())?;
+    if fs::rename(&temp_path, &path).is_err() {
+        fs::write(&path, &contents).map_err(|e| e.to_string())?;
+        let _ = fs::remove_file(&temp_path);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn save_user_bytes(
+    app: tauri::AppHandle,
+    default_name: String,
+    bytes: Vec<u8>,
+) -> Result<Option<String>, String> {
+    let file_path = app
+        .dialog()
+        .file()
+        .set_file_name(&default_name)
+        .blocking_save_file();
+
+    let Some(picked) = file_path else {
+        return Ok(None);
+    };
+
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            read_store_file,
+            write_store_file,
+            save_user_bytes
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running SepidGPT application");
+}

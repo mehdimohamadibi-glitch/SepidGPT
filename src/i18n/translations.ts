@@ -69,6 +69,7 @@ export interface Translations {
   placeholderTts: string;
   placeholderEmbedding: string;
   placeholderChat: string;
+  placeholderChatMobile: string;
   stopGenerating: string;
   send: string;
   footerEncryptedNote: string;
@@ -199,11 +200,33 @@ export interface Translations {
   deleteSkill: string;
   builtInLabel: string;
   skillsHint: string;
+  // Guide & GitHub
+  usageGuideTitle: string;
+  usageGuideBtn: string;
+  tabGuide: string;
+  githubLabel: string;
+  githubRepoDesc: string;
+  openGithubBtn: string;
+  guideStep1Title: string;
+  guideStep1Desc: string;
+  guideStep1Btn: string;
+  guideStep2Title: string;
+  guideStep2Desc: string;
+  guideStep3Title: string;
+  guideStep3Desc: string;
+  guideStep3Btn: string;
+  guideStep4Title: string;
+  guideStep4Desc: string;
+  guideStep4Btn: string;
+  guideTipsTitle: string;
+  guideTip1: string;
+  guideTip2: string;
+  guideTip3: string;
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
   fa: {
-    appTitle: 'MeliGPT',
+    appTitle: 'سپید جی‌پی‌تی',
     nationalBadge: 'نت ملی',
     chatHistory: 'تاریخچه گفتگوها',
     newChat: 'گفتگوی جدید',
@@ -231,11 +254,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     nationalServerShort: 'نت ملی (gapgpt.ir)',
     cdnCustomShort: 'CDN / سفارشی',
     welcomeTitle: 'چطور می‌توانم کمکتان کنم؟',
-    welcomeSubtitle: 'دستیار هوشمند MeliGPT برای استفاده پایدار از مدل‌های GPT، Claude و Gemini در شرایط نت ملی',
-    quickSetupTitle: 'راه‌اندازی سریع (آماده برای شرایط اضطراری)',
-    quickSetupStep1: 'کلید API خود را از پنل گپ‌جی‌پی‌تی دریافت کنید.',
-    quickSetupStep2: 'در تنظیمات برنامه کلید را وارد و سرور مستقیم ایران را انتخاب کنید.',
-    quickSetupStep3: 'از مدل‌های GPT، Claude، Gemini و تولید تصویر بدون نیاز به فیلترشکن استفاده کنید.',
+    welcomeSubtitle: 'دستیار هوشمند سپید جی‌پی‌تی (SepidGPT) برای استفاده پایدار از مدل‌های GPT، Claude و Gemini در شرایط نت ملی',
+    quickSetupTitle: 'راهنمای شروع سریع (فقط در ۱ دقیقه)',
+    quickSetupStep1: 'به سایت gapgpt.ir بروید و ثبت‌نام یا ورود کنید، سپس وارد بخش «توسعه‌دهندگان» شوید.',
+    quickSetupStep2: 'از بخش «کلیدهای API» یک کلید بسازید و کپی کنید، سپس اینجا سرور «نت ملی» و کلید را وارد کنید.',
+    quickSetupStep3: 'بدون نیاز به فیلترشکن از مدل‌های GPT، Claude، Gemini، تصویر، صوت و مدارها استفاده کنید.',
     enterApiKeyBtn: 'وارد کردن کلید API',
     readyToAnswer: 'آماده پاسخ‌گویی',
     modeChat: 'گفتگو',
@@ -271,9 +294,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     placeholderTts: 'متنی که می‌خواهید به صوت تبدیل شود را بنویسید...',
     placeholderEmbedding: 'متن مورد نظر برای تبدیل به بردار عددی (Embedding) را بنویسید...',
     placeholderChat: 'پیام خود را بنویسید... (Shift+Enter برای خط جدید)',
+    placeholderChatMobile: 'پیام خود را بنویسید...',
     stopGenerating: 'توقف تولید',
     send: 'ارسال',
-    footerEncryptedNote: 'کلید API با رمزنگاری محلی ویندوز ذخیره می‌شود • حافظه گفتگو در تغییر مدل حفظ می‌شود',
+    footerEncryptedNote: 'ذخیره محلی امن روی دستگاه شما • حافظه گفتگو در تغییر مدل حفظ می‌شود',
     copyMessage: 'کپی پیام',
     copyText: 'کپی متن',
     copyCode: 'کپی کد',
@@ -365,7 +389,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     tabBehavior: 'مدل‌ها، زبان، پرامپت و ظاهر',
     emergencyBannerTitle: 'آماده برای شرایط نت ملی:',
     emergencyBannerDesc:
-      'برای استفاده هنگام اختلال اینترنت بین‌الملل، سرور https://api.gapgpt.ir/v1 را انتخاب کنید و کلید API خود را ذخیره کنید. کلید شما با رمزنگاری محلی ویندوز ذخیره می‌شود.',
+      'برای استفاده هنگام اختلال اینترنت بین‌الملل، سرور https://api.gapgpt.ir/v1 را انتخاب کنید و کلید API خود را ذخیره کنید. کلید شما به‌صورت محلی روی دستگاه خودتان ذخیره می‌شود.',
     baseUrlLabel: 'مسیر سرور (Base URL)',
     apiKeyLabel: 'کلید API گپ‌جی‌پی‌تی',
     getApiKeyLink: 'دریافت کلید از پنل گپ‌جی‌پی‌تی',
@@ -405,10 +429,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     inactiveLabel: 'غیرفعال',
     deleteSkill: 'حذف',
     builtInLabel: 'پیش‌فرض',
-    skillsHint: 'هر اسکیلی که فعال باشد به ابتدای حافظه گفتگو تزریق می‌شود و با تغییر مدل هم پابرجا می‌ماند.'
+    skillsHint: 'هر اسکیلی که فعال باشد به ابتدای حافظه گفتگو تزریق می‌شود و با تغییر مدل هم پابرجا می‌ماند.',
+    usageGuideTitle: 'راهنمای ساده استفاده',
+    usageGuideBtn: 'راهنما و گیت‌هاب',
+    tabGuide: 'راهنمای استفاده',
+    githubLabel: 'مخزن گیت‌هاب سپید جی‌پی‌تی',
+    githubRepoDesc: 'سورس کد کامل، گزارش باگ‌ها و دانلود آخرین نسخه‌های ویندوز و اندروید',
+    openGithubBtn: 'باز کردن گیت‌هاب',
+    guideStep1Title: '۱. ورود و ثبت‌نام در سایت گپ‌جی‌پی‌تی',
+    guideStep1Desc: 'ابتدا وارد سایت gapgpt.ir شوید و یک حساب کاربری بسازید (یا وارد حسابتان شوید).',
+    guideStep1Btn: 'باز کردن سایت GapGPT',
+    guideStep2Title: '۲. رفتن به بخش توسعه‌دهندگان (Developers)',
+    guideStep2Desc: 'بعد از ورود به حساب کاربری، از منوی بالای سایت وارد بخش «پلتفرم توسعه‌دهندگان» شوید.',
+    guideStep3Title: '۳. دریافت و کپی کلید API',
+    guideStep3Desc: 'در پنل توسعه‌دهندگان وارد قسمت «کلیدهای API» شوید، یک کلید جدید بسازید و کد آن (شروع با sk-...) را کپی کنید.',
+    guideStep3Btn: 'صفحه کلیدهای API',
+    guideStep4Title: '۴. وارد کردن کلید در سپید جی‌پی‌تی',
+    guideStep4Desc: 'در تب «اتصال و کلید API» گزینه سرور «نت ملی» را انتخاب کنید، کلید را جای‌گذاری کرده و روی «تست اتصال» و سپس «ذخیره» بزنید.',
+    guideStep4Btn: 'وارد کردن کلید API',
+    guideTipsTitle: 'نکات کاربردی برنامه',
+    guideTip1: 'حالت‌های مختلف: پایین کادر پیام می‌توانید بین گفتگو، تولید/ویرایش تصویر، صوت به متن (میکروفون)، متن به صوت و بردار انتخاب کنید.',
+    guideTip2: 'کنترل هزینه با حافظه: با دکمه سبز «حافظه» مشخص کنید کل چت یا فقط چند پیام اخیر فرستاده شود.',
+    guideTip3: 'ارسال پیام: در گوشی کلید Enter به خط جدید می‌رود و ارسال با دکمه ارسال است؛ در کامپیوتر کلید Enter پیام را می‌فرستد.'
   },
   en: {
-    appTitle: 'MeliGPT',
+    appTitle: 'SepidGPT',
     nationalBadge: 'National Net',
     chatHistory: 'Chat History',
     newChat: 'New Chat',
@@ -436,7 +481,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     nationalServerShort: 'National (gapgpt.ir)',
     cdnCustomShort: 'CDN / Custom',
     welcomeTitle: 'How can I help you today?',
-    welcomeSubtitle: 'MeliGPT Desktop Client for GPT, Claude & Gemini via GapGPT — Resilient on National Net',
+    welcomeSubtitle: 'SepidGPT (سپید جی‌پی‌تی) AI Client for GPT, Claude & Gemini via GapGPT — Resilient on National Net',
     quickSetupTitle: 'Quick Setup (Emergency Ready)',
     quickSetupStep1: 'Generate an API key from your GapGPT Developer Dashboard.',
     quickSetupStep2: 'Paste your API key in Settings and select the Iran Direct endpoint.',
@@ -475,10 +520,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     placeholderStt: 'Attach an audio file or record with your mic (optional hint prompt)...',
     placeholderTts: 'Enter text to synthesize into spoken audio...',
     placeholderEmbedding: 'Enter text to convert into a numerical embedding vector...',
-    placeholderChat: 'Message MeliGPT... (Shift+Enter for new line)',
+    placeholderChat: 'Message SepidGPT... (Shift+Enter for new line)',
+    placeholderChatMobile: 'Message SepidGPT...',
     stopGenerating: 'Stop Generating',
     send: 'Send',
-    footerEncryptedNote: 'API keys are encrypted locally on Windows • Chat memory persists across model switches',
+    footerEncryptedNote: 'Stored locally on your device • Chat memory persists across model switches',
     copyMessage: 'Copy message',
     copyText: 'Copy',
     copyCode: 'Copy code',
@@ -570,7 +616,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     tabBehavior: 'Models, Language & Behavior',
     emergencyBannerTitle: 'Ready for National Net:',
     emergencyBannerDesc:
-      'Use https://api.gapgpt.ir/v1 during international internet restrictions. Your API key is stored encrypted using Windows DPAPI.',
+      'Use https://api.gapgpt.ir/v1 during international internet restrictions. Your settings and API key are stored locally on your device.',
     baseUrlLabel: 'Server Base URL',
     apiKeyLabel: 'GapGPT API Key',
     getApiKeyLink: 'Get API key from GapGPT',
@@ -610,6 +656,27 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     inactiveLabel: 'Inactive',
     deleteSkill: 'Delete',
     builtInLabel: 'Built-in',
-    skillsHint: 'Active skills are injected into the conversation system context and persist across model switches.'
+    skillsHint: 'Active skills are injected into the conversation system context and persist across model switches.',
+    usageGuideTitle: 'Simple Usage Guide',
+    usageGuideBtn: 'Guide & GitHub',
+    tabGuide: 'Usage Guide',
+    githubLabel: 'SepidGPT GitHub Repository',
+    githubRepoDesc: 'Full source code, issue tracking, and Windows / Android releases',
+    openGithubBtn: 'Open GitHub',
+    guideStep1Title: '1. Sign Up on GapGPT',
+    guideStep1Desc: 'Open gapgpt.ir and create an account or sign in.',
+    guideStep1Btn: 'Open GapGPT Website',
+    guideStep2Title: '2. Open the Developers Platform',
+    guideStep2Desc: 'After signing in, go to the "Developers" (پلتفرم توسعه‌دهندگان) section from the menu.',
+    guideStep3Title: '3. Create & Copy Your API Key',
+    guideStep3Desc: 'Navigate to "API Keys", create a new token, and copy the key (starts with sk-...).',
+    guideStep3Btn: 'Open API Keys Page',
+    guideStep4Title: '4. Paste the Key in SepidGPT',
+    guideStep4Desc: 'Go to the "Connection & API Key" tab, pick "National Net", paste your key, test connection, and save.',
+    guideStep4Btn: 'Enter API Key Now',
+    guideTipsTitle: 'Helpful Tips',
+    guideTip1: 'Multimodal Tools: Use the bottom bar to switch between Chat, Image Gen/Edit, Speech-to-Text, TTS, and Embeddings.',
+    guideTip2: 'Save Tokens with Memory: Tap the green Memory button to limit how many previous messages are sent.',
+    guideTip3: 'Enter Key Behavior: On mobile/Android, Enter always inserts a new line; on desktop Windows, Enter sends (Shift+Enter for new line).'
   }
 };

@@ -7,6 +7,10 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    minify: 'esbuild',
+    cssMinify: true,
+    sourcemap: false,
+    assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {

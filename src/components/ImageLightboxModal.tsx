@@ -9,7 +9,7 @@ import {
   ZoomOut
 } from 'lucide-react';
 import { Translations } from '../i18n/translations';
-import { desktopBridge, isElectron } from '../services/bridge';
+import { desktopBridge } from '../services/bridge';
 
 interface ImageLightboxModalProps {
   image: { url: string; caption?: string } | null;
@@ -138,7 +138,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await desktopBridge.saveImage(image.url, `meligpt-image-${Date.now()}.png`);
+      await desktopBridge.saveImage(image.url, `sepidgpt-image-${Date.now()}.png`);
     } finally {
       setSaving(false);
     }
@@ -179,9 +179,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`titlebar-no-drag fixed inset-0 z-50 flex flex-col bg-black/92 backdrop-blur-md animate-fade-in select-none ${
-        isElectron() && !isFullscreen ? 'pt-[46px]' : ''
-      }`}
+      className="fixed inset-0 z-50 flex flex-col bg-black/92 backdrop-blur-md animate-fade-in select-none"
     >
       {/* Top Toolbar */}
       <div

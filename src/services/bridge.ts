@@ -1,6 +1,38 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
-import { AppSettings, ChatSession, ConnectionTestResult, Language, SkillItem, StreamEventPayload } from '../types';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import {
+  AppSettings,
+  ChatSession,
+  ConnectionTestResult,
+  Language,
+  SkillItem,
+  StreamEventPayload
+} from '../types';
 import { DEFAULT_APP_SETTINGS, DEFAULT_SKILLS } from '../constants/models';
+
+const SETTINGS_STORAGE_KEY = 'sepidgpt_settings_v1';
+const LEGACY_SETTINGS_KEY = 'meligpt_settings_v1';
+const CHATS_STORAGE_KEY = 'sepidgpt_chats_v1';
+const LEGACY_CHATS_KEY = 'meligpt_chats_v1';
+
+export const GITHUB_REPO_URL = 'https://github.com/mehdimohamadibi-glitch/MeliGPT';
+
+export const isDesktopApp = (): boolean => typeof window !== 'undefined' && isTauri();
+
+/** Returns true on native mobile (Capacitor) or mobile/narrow touch viewports so Enter inserts a newline. */
+export const isMobileDevice = (): boolean => {
+  if (isDesktopApp()) return false;
+  if (Capacitor.isNativePlatform()) return true;
+  if (typeof window === 'undefined') return false;
+  const coarsePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent || ''
+  );
+  return mobileUa || coarsePointer || window.innerWidth < 768;
+};
 
 function mergeBuiltInSkills(savedSkills?: SkillItem[]): SkillItem[] {
   if (!Array.isArray(savedSkills) || savedSkills.length === 0) {
@@ -11,101 +43,17 @@ function mergeBuiltInSkills(savedSkills?: SkillItem[]): SkillItem[] {
   return [...savedSkills, ...missingBuiltIns];
 }
 
-interface MeliElectronApi {
-  setTheme: (theme: 'dark' | 'light') => Promise<void>;
-  setFullscreen: (fullscreen?: boolean) => Promise<boolean>;
-  isFullscreen: () => Promise<boolean>;
-  getSettings: () => Promise<AppSettings>;
-  saveSettings: (settings: AppSettings) => Promise<{ ok: boolean }>;
-  loadChats: () => Promise<ChatSession[]>;
-  saveChats: (chats: ChatSession[]) => Promise<{ ok: boolean }>;
-  testConnection: (args: { baseUrl: string; apiKey: string }) => Promise<ConnectionTestResult>;
-  startChatStream: (payload: {
-    streamId: string;
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    messages: unknown[];
-    temperature: number;
-    maxTokens: number;
-    stream: boolean;
-  }) => Promise<{ ok: boolean; aborted?: boolean }>;
-  abortChatStream: (streamId: string) => Promise<{ ok: boolean }>;
-  onChatStreamEvent: (callback: (data: StreamEventPayload) => void) => () => void;
-  generateImage: (payload: {
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    prompt: string;
-    size: string;
-    referenceImages?: Array<{ name: string; mimeType: string; data: string }>;
-  }) => Promise<{ ok: boolean; url?: string; error?: string }>;
-  generateVideo: (payload: {
-    streamId: string;
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    prompt: string;
-    size: string;
-    seconds: string;
-    referenceMedia?: { name: string; type: 'image' | 'video'; mimeType: string; data: string };
-  }) => Promise<{ ok: boolean; url?: string; error?: string; aborted?: boolean }>;
-  onVideoProgress: (callback: (data: { streamId: string; progressText: string }) => void) => () => void;
-  transcribeAudio: (payload: {
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    audio: { name: string; mimeType: string; data: string };
-    language?: string;
-    prompt?: string;
-  }) => Promise<{ ok: boolean; text?: string; error?: string }>;
-  textToSpeech: (payload: {
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    input: string;
-    voice: string;
-    format: string;
-  }) => Promise<{ ok: boolean; url?: string; error?: string }>;
-  createEmbedding: (payload: {
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    input: string;
-  }) => Promise<{ ok: boolean; dimensions?: number; vector?: number[]; totalTokens?: number; error?: string }>;
-  saveImage: (payload: { url: string; defaultName?: string }) => Promise<{ ok: boolean; filePath?: string; error?: string; canceled?: boolean }>;
-  saveVideo: (payload: { url: string; defaultName?: string }) => Promise<{ ok: boolean; filePath?: string; error?: string; canceled?: boolean }>;
-  saveAudio: (payload: { url: string; defaultName?: string }) => Promise<{ ok: boolean; filePath?: string; error?: string; canceled?: boolean }>;
-  exportFile: (payload: {
-    content: string;
-    defaultName: string;
-    filters: Array<{ name: string; extensions: string[] }>;
-  }) => Promise<{ ok: boolean; filePath?: string; canceled?: boolean }>;
-  openExternal: (url: string) => Promise<void>;
+// Unified stream listeners & abort controllers
+const streamListeners = new Set<(data: StreamEventPayload) => void>();
+const videoProgressListeners = new Set<(data: { streamId: string; progressText: string }) => void>();
+const activeControllers = new Map<string, AbortController>();
+
+function emitStream(data: StreamEventPayload) {
+  streamListeners.forEach((cb) => cb(data));
 }
 
-declare global {
-  interface Window {
-    meliApi?: MeliElectronApi;
-  }
-}
-
-const SETTINGS_STORAGE_KEY = 'meligpt_settings_v1';
-const CHATS_STORAGE_KEY = 'meligpt_chats_v1';
-
-export const isElectron = () => typeof window !== 'undefined' && Boolean(window.meliApi);
-
-// Web / Android fallback stream listeners & abort controllers
-const webStreamListeners = new Set<(data: StreamEventPayload) => void>();
-const webVideoProgressListeners = new Set<(data: { streamId: string; progressText: string }) => void>();
-const webActiveControllers = new Map<string, AbortController>();
-
-function emitWebStream(data: StreamEventPayload) {
-  webStreamListeners.forEach((cb) => cb(data));
-}
-
-function emitWebVideoProgress(streamId: string, progressText: string) {
-  webVideoProgressListeners.forEach((cb) => cb({ streamId, progressText }));
+function emitVideoProgress(streamId: string, progressText: string) {
+  videoProgressListeners.forEach((cb) => cb({ streamId, progressText }));
 }
 
 function normalizeUrl(url: string): string {
@@ -128,16 +76,22 @@ function mapHttpStatusError(status: number, bodyText: string): string {
   return `خطا (کد ${status})${detail ? `: ${detail}` : ''}`;
 }
 
-function dataUrlToBlob(dataUrl: string, fallbackMime: string): Blob {
+function dataUrlToUint8Array(dataUrl: string): Uint8Array {
   const match = /^data:([^;]+);base64,([\s\S]+)$/.exec(dataUrl);
-  const mime = match ? match[1] : fallbackMime;
   const base64 = match ? match[2] : dataUrl;
   const byteString = atob(base64);
   const bytes = new Uint8Array(byteString.length);
   for (let i = 0; i < byteString.length; i++) {
     bytes[i] = byteString.charCodeAt(i);
   }
-  return new Blob([bytes], { type: mime });
+  return bytes;
+}
+
+function dataUrlToBlob(dataUrl: string, fallbackMime: string): Blob {
+  const match = /^data:([^;]+);base64,([\s\S]+)$/.exec(dataUrl);
+  const mime = match ? match[1] : fallbackMime;
+  const bytes = dataUrlToUint8Array(dataUrl);
+  return new Blob([bytes.buffer as ArrayBuffer], { type: mime });
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -176,17 +130,57 @@ function triggerWebDownload(urlOrBlob: string, filename: string) {
   a.remove();
 }
 
+async function resolveBytesFromMediaUrl(url: string): Promise<Uint8Array> {
+  if (url.startsWith('data:')) {
+    return dataUrlToUint8Array(url);
+  }
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+async function saveMediaAsset(
+  url: string,
+  defaultName: string
+): Promise<{ ok: boolean; filePath?: string; error?: string; canceled?: boolean }> {
+  if (isDesktopApp()) {
+    try {
+      const bytes = await resolveBytesFromMediaUrl(url);
+      const savedPath = await invoke<string | null>('save_user_bytes', {
+        defaultName,
+        bytes: Array.from(bytes)
+      });
+      if (!savedPath) return { ok: false, canceled: true };
+      return { ok: true, filePath: savedPath };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  triggerWebDownload(url, defaultName);
+  return { ok: true };
+}
+
 export const desktopBridge = {
   async setTheme(theme: 'dark' | 'light') {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    if (window.meliApi) {
-      await window.meliApi.setTheme(theme);
+    if (isDesktopApp()) {
+      await getCurrentWindow().setTheme(theme).catch(() => {});
     }
   },
 
   async setFullscreen(fullscreen?: boolean, targetEl?: HTMLElement | null): Promise<boolean> {
-    if (window.meliApi) {
-      return window.meliApi.setFullscreen(fullscreen);
+    if (isDesktopApp()) {
+      try {
+        const win = getCurrentWindow();
+        const current = await win.isFullscreen().catch(() => false);
+        const want = typeof fullscreen === 'boolean' ? fullscreen : !current;
+        await win.setFullscreen(want);
+        return await win.isFullscreen().catch(() => want);
+      } catch {
+        return false;
+      }
     }
     try {
       const currentlyFs = Boolean(document.fullscreenElement);
@@ -206,8 +200,8 @@ export const desktopBridge = {
   },
 
   async isFullscreen(): Promise<boolean> {
-    if (window.meliApi) {
-      return window.meliApi.isFullscreen();
+    if (isDesktopApp()) {
+      return await getCurrentWindow().isFullscreen().catch(() => false);
     }
     return Boolean(document.fullscreenElement);
   },
@@ -218,27 +212,38 @@ export const desktopBridge = {
   },
 
   async getSettings(): Promise<AppSettings> {
-    if (window.meliApi) {
-      const data = await window.meliApi.getSettings();
-      const mergedSkills = mergeBuiltInSkills(data?.skills);
-      return {
-        ...DEFAULT_APP_SETTINGS,
-        ...data,
-        skills: mergedSkills,
-        cachedModels: data?.cachedModels || [],
-        favoriteModels: data?.favoriteModels?.length
-          ? data.favoriteModels
-          : DEFAULT_APP_SETTINGS.favoriteModels
-      };
+    if (isDesktopApp()) {
+      try {
+        const raw = await invoke<string | null>('read_store_file', { filename: 'settings.json' });
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<AppSettings>;
+          return {
+            ...DEFAULT_APP_SETTINGS,
+            ...parsed,
+            skills: mergeBuiltInSkills(parsed?.skills),
+            cachedModels: parsed?.cachedModels || [],
+            favoriteModels: parsed?.favoriteModels?.length
+              ? parsed.favoriteModels
+              : DEFAULT_APP_SETTINGS.favoriteModels
+          };
+        }
+      } catch {
+        // Fallback below
+      }
     }
     try {
-      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      const raw =
+        localStorage.getItem(SETTINGS_STORAGE_KEY) || localStorage.getItem(LEGACY_SETTINGS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as Partial<AppSettings>;
         return {
           ...DEFAULT_APP_SETTINGS,
           ...parsed,
-          skills: mergeBuiltInSkills(parsed?.skills)
+          skills: mergeBuiltInSkills(parsed?.skills),
+          cachedModels: parsed?.cachedModels || [],
+          favoriteModels: parsed?.favoriteModels?.length
+            ? parsed.favoriteModels
+            : DEFAULT_APP_SETTINGS.favoriteModels
         };
       }
     } catch {
@@ -248,20 +253,35 @@ export const desktopBridge = {
   },
 
   async saveSettings(settings: AppSettings): Promise<void> {
-    if (window.meliApi) {
-      await window.meliApi.saveSettings(settings);
-      return;
+    const json = JSON.stringify(settings);
+    if (isDesktopApp()) {
+      try {
+        await invoke('write_store_file', { filename: 'settings.json', contents: json });
+      } catch {
+        // Ignore and still mirror below
+      }
     }
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, json);
+    } catch {
+      // Ignore quota error
+    }
   },
 
   async loadChats(): Promise<ChatSession[]> {
-    if (window.meliApi) {
-      const chats = await window.meliApi.loadChats();
-      return Array.isArray(chats) ? chats : [];
+    if (isDesktopApp()) {
+      try {
+        const raw = await invoke<string | null>('read_store_file', { filename: 'chats.json' });
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? (parsed as ChatSession[]) : [];
+        }
+      } catch {
+        // Fallback below
+      }
     }
     try {
-      const raw = localStorage.getItem(CHATS_STORAGE_KEY);
+      const raw = localStorage.getItem(CHATS_STORAGE_KEY) || localStorage.getItem(LEGACY_CHATS_KEY);
       return raw ? (JSON.parse(raw) as ChatSession[]) : [];
     } catch {
       return [];
@@ -269,21 +289,23 @@ export const desktopBridge = {
   },
 
   async saveChats(chats: ChatSession[]): Promise<void> {
-    if (window.meliApi) {
-      await window.meliApi.saveChats(chats);
-      return;
+    const json = JSON.stringify(chats);
+    if (isDesktopApp()) {
+      try {
+        await invoke('write_store_file', { filename: 'chats.json', contents: json });
+        return;
+      } catch {
+        // Fall through to localStorage fallback
+      }
     }
     try {
-      localStorage.setItem(CHATS_STORAGE_KEY, JSON.stringify(chats));
+      localStorage.setItem(CHATS_STORAGE_KEY, json);
     } catch {
       // Handle localStorage quota gracefully if large media stored
     }
   },
 
   async testConnection(baseUrl: string, apiKey: string): Promise<ConnectionTestResult> {
-    if (window.meliApi) {
-      return window.meliApi.testConnection({ baseUrl, apiKey });
-    }
     const cleanUrl = normalizeUrl(baseUrl);
     const start = Date.now();
     try {
@@ -299,7 +321,6 @@ export const desktopBridge = {
       const models = Array.isArray(json?.data) ? json.data.map((m: { id: string }) => m.id) : [];
       return { ok: true, latencyMs, status: res.status, modelsCount: models.length, availableModels: models };
     } catch (err) {
-      // On Android Capacitor, fallback to native CapacitorHttp if WebView CORS blocks fetch
       if (Capacitor.isNativePlatform()) {
         try {
           const capRes = await CapacitorHttp.get({
@@ -336,12 +357,9 @@ export const desktopBridge = {
   },
 
   onChatStreamEvent(callback: (data: StreamEventPayload) => void): () => void {
-    if (window.meliApi) {
-      return window.meliApi.onChatStreamEvent(callback);
-    }
-    webStreamListeners.add(callback);
+    streamListeners.add(callback);
     return () => {
-      webStreamListeners.delete(callback);
+      streamListeners.delete(callback);
     };
   },
 
@@ -355,13 +373,9 @@ export const desktopBridge = {
     maxTokens: number;
     stream: boolean;
   }) {
-    if (window.meliApi) {
-      return window.meliApi.startChatStream(payload);
-    }
-
     const cleanUrl = normalizeUrl(payload.baseUrl);
     const controller = new AbortController();
-    webActiveControllers.set(payload.streamId, controller);
+    activeControllers.set(payload.streamId, controller);
 
     try {
       const res = await fetch(`${cleanUrl}/chat/completions`, {
@@ -383,7 +397,7 @@ export const desktopBridge = {
 
       if (!res.ok) {
         const errText = await res.text();
-        emitWebStream({ streamId: payload.streamId, type: 'error', error: mapHttpStatusError(res.status, errText) });
+        emitStream({ streamId: payload.streamId, type: 'error', error: mapHttpStatusError(res.status, errText) });
         return { ok: false };
       }
 
@@ -397,8 +411,8 @@ export const desktopBridge = {
               totalTokens: json.usage.total_tokens
             }
           : undefined;
-        if (content) emitWebStream({ streamId: payload.streamId, type: 'delta', content });
-        emitWebStream({ streamId: payload.streamId, type: 'done', usage });
+        if (content) emitStream({ streamId: payload.streamId, type: 'delta', content });
+        emitStream({ streamId: payload.streamId, type: 'done', usage });
         return { ok: true };
       }
 
@@ -419,13 +433,13 @@ export const desktopBridge = {
           if (!trimmed || !trimmed.startsWith('data:')) continue;
           const dataStr = trimmed.slice(5).trim();
           if (dataStr === '[DONE]') {
-            emitWebStream({ streamId: payload.streamId, type: 'done', usage });
+            emitStream({ streamId: payload.streamId, type: 'done', usage });
             return { ok: true };
           }
           try {
             const parsed = JSON.parse(dataStr);
             if (parsed?.error) {
-              emitWebStream({ streamId: payload.streamId, type: 'error', error: parsed.error.message });
+              emitStream({ streamId: payload.streamId, type: 'error', error: parsed.error.message });
               return { ok: false };
             }
             if (parsed?.usage) {
@@ -438,7 +452,7 @@ export const desktopBridge = {
             const delta = parsed?.choices?.[0]?.delta;
             const textChunk = delta?.content ?? delta?.reasoning_content ?? '';
             if (textChunk) {
-              emitWebStream({ streamId: payload.streamId, type: 'delta', content: textChunk });
+              emitStream({ streamId: payload.streamId, type: 'delta', content: textChunk });
             }
           } catch {
             // Ignore partial JSON chunk
@@ -446,14 +460,13 @@ export const desktopBridge = {
         }
       }
 
-      emitWebStream({ streamId: payload.streamId, type: 'done', usage });
+      emitStream({ streamId: payload.streamId, type: 'done', usage });
       return { ok: true };
     } catch (err) {
       if (controller.signal.aborted) {
-        emitWebStream({ streamId: payload.streamId, type: 'done' });
+        emitStream({ streamId: payload.streamId, type: 'done' });
         return { ok: true, aborted: true };
       }
-      // Native Android CapacitorHttp fallback if WebView fetch was blocked by CORS
       if (Capacitor.isNativePlatform()) {
         try {
           const capRes = await CapacitorHttp.post({
@@ -471,7 +484,7 @@ export const desktopBridge = {
             }
           });
           if (capRes.status < 200 || capRes.status >= 300) {
-            emitWebStream({
+            emitStream({
               streamId: payload.streamId,
               type: 'error',
               error: mapHttpStatusError(capRes.status, JSON.stringify(capRes.data || ''))
@@ -486,11 +499,11 @@ export const desktopBridge = {
                 totalTokens: capRes.data.usage.total_tokens
               }
             : undefined;
-          if (content) emitWebStream({ streamId: payload.streamId, type: 'delta', content });
-          emitWebStream({ streamId: payload.streamId, type: 'done', usage });
+          if (content) emitStream({ streamId: payload.streamId, type: 'delta', content });
+          emitStream({ streamId: payload.streamId, type: 'done', usage });
           return { ok: true };
         } catch (capErr) {
-          emitWebStream({
+          emitStream({
             streamId: payload.streamId,
             type: 'error',
             error: capErr instanceof Error ? capErr.message : String(capErr)
@@ -499,25 +512,22 @@ export const desktopBridge = {
         }
       }
 
-      emitWebStream({
+      emitStream({
         streamId: payload.streamId,
         type: 'error',
         error: err instanceof Error ? err.message : String(err)
       });
       return { ok: false };
     } finally {
-      webActiveControllers.delete(payload.streamId);
+      activeControllers.delete(payload.streamId);
     }
   },
 
   async abortChatStream(streamId: string) {
-    if (window.meliApi) {
-      return window.meliApi.abortChatStream(streamId);
-    }
-    const ctrl = webActiveControllers.get(streamId);
+    const ctrl = activeControllers.get(streamId);
     if (ctrl) {
       ctrl.abort();
-      webActiveControllers.delete(streamId);
+      activeControllers.delete(streamId);
       return { ok: true };
     }
     return { ok: false };
@@ -531,10 +541,6 @@ export const desktopBridge = {
     size: string;
     referenceImages?: Array<{ name: string; mimeType: string; data: string }>;
   }) {
-    if (window.meliApi) {
-      return window.meliApi.generateImage(payload);
-    }
-
     const cleanUrl = normalizeUrl(payload.baseUrl);
     const refs = payload.referenceImages || [];
     try {
@@ -603,16 +609,12 @@ export const desktopBridge = {
     seconds: string;
     referenceMedia?: { name: string; type: 'image' | 'video'; mimeType: string; data: string };
   }) {
-    if (window.meliApi) {
-      return window.meliApi.generateVideo(payload);
-    }
-
     const cleanUrl = normalizeUrl(payload.baseUrl);
     const controller = new AbortController();
-    webActiveControllers.set(payload.streamId, controller);
+    activeControllers.set(payload.streamId, controller);
 
     try {
-      emitWebVideoProgress(payload.streamId, 'در حال ارسال درخواست تولید ویدیو...');
+      emitVideoProgress(payload.streamId, 'در حال ارسال درخواست تولید ویدیو...');
       let res: Response;
       if (payload.referenceMedia) {
         const form = new FormData();
@@ -664,7 +666,7 @@ export const desktopBridge = {
         if (!stRes.ok) return { ok: false, error: mapHttpStatusError(stRes.status, await stRes.text()) };
         const job = (await stRes.json()) as Record<string, unknown>;
         const status = String(job?.status || '').toLowerCase();
-        emitWebVideoProgress(payload.streamId, `در حال پردازش ویدیو (${status})...`);
+        emitVideoProgress(payload.streamId, `در حال پردازش ویدیو (${status})...`);
         if (status === 'completed' || status === 'succeeded' || status === 'done') {
           const readyUrl = extractMediaUrl(job);
           if (readyUrl) return { ok: true, url: readyUrl };
@@ -684,42 +686,27 @@ export const desktopBridge = {
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     } finally {
-      webActiveControllers.delete(payload.streamId);
+      activeControllers.delete(payload.streamId);
     }
   },
 
   onVideoProgress(callback: (data: { streamId: string; progressText: string }) => void): () => void {
-    if (window.meliApi) {
-      return window.meliApi.onVideoProgress(callback);
-    }
-    webVideoProgressListeners.add(callback);
+    videoProgressListeners.add(callback);
     return () => {
-      webVideoProgressListeners.delete(callback);
+      videoProgressListeners.delete(callback);
     };
   },
 
   async saveImage(url: string, defaultName?: string) {
-    if (window.meliApi) {
-      return window.meliApi.saveImage({ url, defaultName });
-    }
-    triggerWebDownload(url, defaultName || 'meligpt-image.png');
-    return { ok: true };
+    return saveMediaAsset(url, defaultName || 'sepidgpt-image.png');
   },
 
   async saveVideo(url: string, defaultName?: string) {
-    if (window.meliApi) {
-      return window.meliApi.saveVideo({ url, defaultName });
-    }
-    triggerWebDownload(url, defaultName || 'meligpt-video.mp4');
-    return { ok: true };
+    return saveMediaAsset(url, defaultName || 'sepidgpt-video.mp4');
   },
 
   async saveAudio(url: string, defaultName?: string) {
-    if (window.meliApi) {
-      return window.meliApi.saveAudio({ url, defaultName });
-    }
-    triggerWebDownload(url, defaultName || 'meligpt-audio.mp3');
-    return { ok: true };
+    return saveMediaAsset(url, defaultName || 'sepidgpt-audio.mp3');
   },
 
   async transcribeAudio(payload: {
@@ -730,9 +717,6 @@ export const desktopBridge = {
     language?: string;
     prompt?: string;
   }) {
-    if (window.meliApi) {
-      return window.meliApi.transcribeAudio(payload);
-    }
     const cleanUrl = normalizeUrl(payload.baseUrl);
     try {
       const form = new FormData();
@@ -767,9 +751,6 @@ export const desktopBridge = {
     voice: string;
     format: string;
   }) {
-    if (window.meliApi) {
-      return window.meliApi.textToSpeech(payload);
-    }
     const cleanUrl = normalizeUrl(payload.baseUrl);
     try {
       const res = await fetch(`${cleanUrl}/audio/speech`, {
@@ -811,9 +792,6 @@ export const desktopBridge = {
     totalTokens?: number;
     error?: string;
   }> {
-    if (window.meliApi) {
-      return window.meliApi.createEmbedding(payload);
-    }
     const cleanUrl = normalizeUrl(payload.baseUrl);
     try {
       const res = await fetch(`${cleanUrl}/embeddings`, {
@@ -838,9 +816,23 @@ export const desktopBridge = {
     }
   },
 
-  async exportFile(content: string, defaultName: string, filters: Array<{ name: string; extensions: string[] }>) {
-    if (window.meliApi) {
-      return window.meliApi.exportFile({ content, defaultName, filters });
+  async exportFile(
+    content: string,
+    defaultName: string,
+    _filters: Array<{ name: string; extensions: string[] }>
+  ) {
+    if (isDesktopApp()) {
+      try {
+        const bytes = new TextEncoder().encode(content);
+        const savedPath = await invoke<string | null>('save_user_bytes', {
+          defaultName,
+          bytes: Array.from(bytes)
+        });
+        if (!savedPath) return { ok: false, canceled: true };
+        return { ok: true, filePath: savedPath };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
     }
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -850,8 +842,10 @@ export const desktopBridge = {
   },
 
   async openExternal(url: string) {
-    if (window.meliApi) {
-      await window.meliApi.openExternal(url);
+    if (isDesktopApp()) {
+      await openUrl(url).catch(() => {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
       return;
     }
     window.open(url, '_blank', 'noopener,noreferrer');
