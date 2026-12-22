@@ -66,3 +66,13 @@ attachment reuse, hydration, missing asset errors and IndexedDB orphan cleanup.
 Composer focus was inspected in the production build: textarea outline `none`, input radius
 14 px, container radius 24 px, and a soft focus ring on the outer container.
 Native build results are verified separately through GitHub Actions after upload.
+
+## 2.2.0 signed publishing
+
+The local TypeScript check and production build passed, along with 40 JavaScript regression tests
+and a Python test of release metadata, signature-file presence and checksum generation.
+New tests cover stable version ordering, missing releases, desktop installer failure without a
+relaunch, Android asset selection, and keeping provider API credentials out of update requests.
+The manual update check was exercised in the production web preview and displayed the expected
+up-to-date response from GitHub. Native builds additionally verify the APK signer in CI.
+No physical Android update or Windows install/relaunch end-to-end test is claimed by these checks.

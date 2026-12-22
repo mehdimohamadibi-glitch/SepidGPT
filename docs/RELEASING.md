@@ -34,7 +34,7 @@ Pull requests compile without signing secrets; fork PRs cannot publish an offici
 python scripts/set-version.py 2.3.0
 npm run check
 python -m unittest discover -s tests -p '*_test.py'
-# Update CHANGELOG.md and commit the reviewed changes.
+# Update CHANGELOG.md and docs/RELEASE_NOTES.md, then commit the reviewed changes.
 git push origin main
 # After CI is green:
 git tag -a v2.3.0 -m "SepidGPT 2.3.0"
