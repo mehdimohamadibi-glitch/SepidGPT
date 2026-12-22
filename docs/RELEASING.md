@@ -8,7 +8,7 @@ an unknown publisher. Do not describe it as Microsoft-certified or store-approve
 
 ## Fixed signing material
 
-The private backup is outside Git at `%LOCALAPPDATA%\SepidGPT\release-signing` on the maintainer's
+The private backup is outside Git at `%USERPROFILE%\.sepidgpt-signing` on the maintainer's
 computer. Access is restricted to that Windows user and SYSTEM. It contains the Android PKCS12
 keystore, encrypted updater private key and their recovery credentials. Keep an additional private,
 offline backup. Never commit, attach to a release or share this directory. GitHub Secrets cannot be
