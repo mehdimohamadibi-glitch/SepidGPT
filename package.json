@@ -1,6 +1,6 @@
 {
   "name": "sepidgpt",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "SepidGPT (سپید جی‌پی‌تی) — Lightweight Desktop (Tauri) & Android (Capacitor) AI Client for GapGPT API",
   "author": "MaTiN",
   "license": "MIT",

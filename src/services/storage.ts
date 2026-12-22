@@ -6,6 +6,7 @@ let database: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
   if (!database) {
+    let blocked = false;
     database = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DATABASE, 2);
       request.onupgradeneeded = () => {
@@ -13,11 +14,27 @@ function openDatabase(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
         if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets');
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        if (blocked) {
+          request.result.close();
+          database = undefined;
+          return;
+        }
+        request.result.onversionchange = () => {
+          request.result.close();
+          database = undefined;
+        };
+        resolve(request.result);
+      };
       request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('Close other SepidGPT tabs and try again.'));
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error('Close other SepidGPT tabs and try again.'));
+      };
     }).catch((error) => {
-      database = undefined;
+      // An IDB open request cannot be cancelled. Do not queue another upgrade behind
+      // the blocked request; reuse this rejection until it unblocks or the tab reloads.
+      if (!blocked) database = undefined;
       throw error;
     });
   }

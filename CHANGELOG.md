@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2
+
+- Recover gracefully when an old browser tab blocks a database upgrade.
+- Close database connections on version changes; avoid queuing blocked upgrade requests.
+
 ## 2.1.1
 
 - Remove orphan native attachment files only after history is safely saved.
