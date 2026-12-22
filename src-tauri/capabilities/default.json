@@ -10,6 +10,8 @@
     "core:window:allow-set-theme",
     "dialog:default",
     "dialog:allow-save",
-    "opener:default"
+    "opener:default",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

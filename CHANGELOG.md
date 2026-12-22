@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2.0
+
+- Publish Android Release APKs signed with a fixed private key; verify the signer fingerprint in CI.
+- Add automatic update discovery on startup, reconnection and every six hours, plus a manual check.
+- Windows downloads and installs through the official Tauri updater with a pinned signing key.
+- Android verifies APK package identity, newer versionCode and signer before opening the system installer.
+- Publish updater metadata, installer signatures and SHA-256 checksums with each release.
+- Add beginner installation instructions and a separate maintainer release/signing guide.
+
+Android users upgrading from an old debug APK must back up their chats and keep their API key,
+uninstall the debug build once, then install this signed release and restore the backup.
+Future signed releases update in place. Windows installations older than 2.2.0 need one manual
+installation to obtain the updater. Windows update signatures do not replace an Authenticode
+publisher certificate. Android installation still requires system/user confirmation.
+
 ## 2.1.2
 
 - Recover gracefully when an old browser tab blocks a database upgrade.

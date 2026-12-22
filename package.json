@@ -1,6 +1,6 @@
 {
   "name": "sepidgpt",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "description": "SepidGPT (سپید جی‌پی‌تی) — Lightweight Desktop (Tauri) & Android (Capacitor) AI Client for GapGPT API",
   "author": "MaTiN",
   "license": "MIT",
@@ -27,6 +27,8 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "dompurify": "^3.5.2",
     "highlight.js": "^11.11.1",
     "katex": "^0.19.1",

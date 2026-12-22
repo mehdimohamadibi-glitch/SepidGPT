@@ -24,3 +24,10 @@ android/app/src/main/assets/public/
 *.ap_
 *.jks
 *.keystore
+
+# Private publishing material (must never enter Git)
+*.p12
+*.key
+*.pem
+*.cer
+__pycache__/

@@ -25,6 +25,8 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run check
+      - name: Verify release manifest generation
+        run: python3 -m unittest discover -s tests -p '*_test.py'
       - uses: actions/upload-artifact@v4
         with:
           name: SepidGPT-Web
@@ -59,17 +61,27 @@ jobs:
         run: npm run typecheck
 
       - name: Build lightweight Windows NSIS installer (Tauri v2)
+        if: github.event_name != 'pull_request'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run build:tauri
+
+      - name: Compile Windows pull request without signing secrets
+        if: github.event_name == 'pull_request'
+        run: npm run build:tauri -- --config .github/tauri-ci-unsigned.json
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: SepidGPT-Windows
-          path: src-tauri/target/**/bundle/nsis/*.exe
+          path: |
+            src-tauri/target/**/bundle/nsis/*.exe
+            src-tauri/target/**/bundle/nsis/*.sig
           if-no-files-found: error
 
   build-android:
-    name: Android App (.apk)
+    name: Android Release (.apk)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -98,17 +110,53 @@ jobs:
       - name: Build web bundle & sync Capacitor Android
         run: npm run android:sync
 
-      - name: Build Android Debug APK
+      - name: Restore fixed Android signing key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Android signing secret missing"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sepidgpt-release.p12"
+          chmod 600 "$RUNNER_TEMP/sepidgpt-release.p12"
+
+      - name: Build signed Android Release APK
+        if: github.event_name != 'pull_request'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/sepidgpt-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Compile Android pull request without signing secrets
+        if: github.event_name == 'pull_request'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Verify release APK signature and certificate
+        if: github.event_name != 'pull_request'
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/apk-verification.txt"
+          cat "$RUNNER_TEMP/apk-verification.txt"
+          EXPECTED=$(tr -d ':\r\n' < docs/android-signing-sha256.txt | tr '[:upper:]' '[:lower:]')
+          ACTUAL=$(sed -n 's/Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-verification.txt" | tr -d '\r\n' | tr '[:upper:]' '[:lower:]')
+          test "$ACTUAL" = "$EXPECTED" || { echo "APK signer does not match the fixed release key"; exit 1; }
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sepidgpt-release.p12"
+
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: SepidGPT-Android-APK
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/*/*.apk
           if-no-files-found: error
 
   release:
@@ -119,6 +167,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout release metadata
+        uses: actions/checkout@v4
+
       - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
@@ -143,16 +194,22 @@ jobs:
 
       - name: Rename Android APK
         run: |
-          if [ -f artifacts/android/app-debug.apk ]; then
-            mv artifacts/android/app-debug.apk artifacts/android/SepidGPT-Android.apk
-          fi
+          test -f artifacts/android/app-release.apk
+          mv artifacts/android/app-release.apk artifacts/android/SepidGPT-Android.apk
+
+      - name: Generate signed-updater metadata and checksums
+        run: python3 scripts/release-manifest.py
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           body_path: CHANGELOG.md
+          fail_on_unmatched_files: true
           files: |
             artifacts/windows/**/*.exe
+            artifacts/windows/**/*.sig
             artifacts/android/**/*.apk
             artifacts/SepidGPT-Web.zip
+            artifacts/latest.json
+            artifacts/SHA256SUMS.txt

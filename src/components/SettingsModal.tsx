@@ -1,3 +1,4 @@
+import { currentVersion } from '../services/updates';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -179,6 +180,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {saveError}
           </p>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] px-5 py-2 text-xs text-[var(--text-secondary)]">
+          <span>SepidGPT {currentVersion}</span>
+          <button
+            className="rounded-lg px-3 py-2 hover:bg-[var(--bg-hover)]"
+            onClick={() => {
+              onClose();
+              window.dispatchEvent(new Event('sepid-check-update'));
+            }}
+          >
+            {isEn ? 'Check for updates' : 'بررسی به‌روزرسانی'}
+          </button>
+        </div>
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-color)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">

@@ -1,3 +1,4 @@
+import { UpdateNotice } from './components/UpdateNotice';
 import { useChatEvents } from './hooks/useChatEvents';
 import { createId, buildEffectiveSystemPrompt, buildApiMessages } from './services/conversation';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1243,6 +1244,7 @@ export function App() {
           </button>
         </div>
       )}
+      <UpdateNotice language={settings.language} />
       {/* Main Layout */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {sidebarOpen && (

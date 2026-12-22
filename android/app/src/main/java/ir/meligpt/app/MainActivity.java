@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
             SystemBarStyle.dark(bgColor)
         );
         registerPlugin(SecureCredentialsPlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
