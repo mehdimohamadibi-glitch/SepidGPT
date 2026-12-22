@@ -1,298 +1,260 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Download,
-  Maximize2,
-  Minimize2,
-  RotateCcw,
-  X,
-  ZoomIn,
-  ZoomOut
-} from 'lucide-react';
-import { Translations } from '../i18n/translations';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import type { Translations } from '../i18n/translations';
 import { desktopBridge } from '../services/bridge';
+import { useDialog } from '../hooks/useDialog';
 
-interface ImageLightboxModalProps {
+interface Props {
   image: { url: string; caption?: string } | null;
   t: Translations;
   onClose: () => void;
 }
+const clamp = (zoom: number) => Math.min(8, Math.max(0.25, zoom));
 
-const MIN_ZOOM = 0.25;
-const MAX_ZOOM = 6;
-
-export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
-  image,
-  t,
-  onClose
-}) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
-
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+export function ImageLightboxModal({ image, t, onClose }: Props) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLImageElement>(null);
+  const percentage = useRef<HTMLSpanElement>(null);
+  const view = useRef({ zoom: 1, x: 0, y: 0 });
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const frame = useRef(0);
+  const fullscreenHere = useRef(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const dragStartRef = useRef({ x: 0, y: 0 });
-  const didDragRef = useRef(false);
-  const enteredFullscreenHereRef = useRef(false);
-
-  const resetView = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+  const [failed, setFailed] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const paint = useCallback(() => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const { x, y, zoom } = view.current;
+      if (picture.current)
+        picture.current.style.transform = `translate3d(${x}px,${y}px,0) scale(${zoom})`;
+      if (percentage.current) percentage.current.textContent = `${Math.round(zoom * 100)}%`;
+    });
   }, []);
-
-  useEffect(() => {
-    resetView();
-    if (image) {
-      desktopBridge.isFullscreen().then((fs) => setIsFullscreen(fs));
-    }
-  }, [image?.url, image, resetView]);
-
-  const applyZoomAtPoint = useCallback(
-    (nextZoomRaw: number, clientX?: number, clientY?: number) => {
-      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(nextZoomRaw.toFixed(3))));
-      setZoom((prevZoom) => {
-        if (nextZoom === prevZoom) return prevZoom;
-
-        if (nextZoom <= 1) {
-          setPan({ x: 0, y: 0 });
-          return nextZoom;
-        }
-
-        const vp = viewportRef.current;
-        if (vp && typeof clientX === 'number' && typeof clientY === 'number') {
-          const rect = vp.getBoundingClientRect();
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          const dx = clientX - cx;
-          const dy = clientY - cy;
-          const ratio = nextZoom / prevZoom;
-          setPan((prevPan) => ({
-            x: dx - (dx - prevPan.x) * ratio,
-            y: dy - (dy - prevPan.y) * ratio
-          }));
-        } else {
-          const ratio = nextZoom / prevZoom;
-          setPan((prevPan) => ({
-            x: prevPan.x * ratio,
-            y: prevPan.y * ratio
-          }));
-        }
-
-        return nextZoom;
-      });
+  const reset = useCallback(() => {
+    view.current = { zoom: 1, x: 0, y: 0 };
+    paint();
+  }, [paint]);
+  const zoomAt = useCallback(
+    (next: number, clientX?: number, clientY?: number) => {
+      const old = view.current;
+      const zoom = clamp(next);
+      const rect = viewport.current?.getBoundingClientRect();
+      const dx = rect && clientX !== undefined ? clientX - rect.left - rect.width / 2 : 0;
+      const dy = rect && clientY !== undefined ? clientY - rect.top - rect.height / 2 : 0;
+      const ratio = zoom / old.zoom;
+      view.current = { zoom, x: dx - (dx - old.x) * ratio, y: dy - (dy - old.y) * ratio };
+      paint();
     },
-    []
+    [paint]
   );
-
-  const handleClose = useCallback(async () => {
-    if (enteredFullscreenHereRef.current) {
-      enteredFullscreenHereRef.current = false;
-      await desktopBridge.setFullscreen(false, containerRef.current);
-      setIsFullscreen(false);
+  const close = useCallback(() => {
+    if (fullscreenHere.current) {
+      fullscreenHere.current = false;
+      void desktopBridge.setFullscreen(false, dialog.current);
     }
     onClose();
   }, [onClose]);
-
+  useDialog(dialog, Boolean(image), close);
+  useEffect(() => {
+    reset();
+    setFailed(false);
+    setSaveError('');
+    pointers.current.clear();
+    if (image) void desktopBridge.isFullscreen().then(setFullscreen);
+    return () => cancelAnimationFrame(frame.current);
+  }, [image?.url, reset]);
   useEffect(() => {
     if (!image) return;
-    const onKeyDown = async (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        const fs = await desktopBridge.isFullscreen();
-        if (fs && enteredFullscreenHereRef.current) {
-          enteredFullscreenHereRef.current = false;
-          const after = await desktopBridge.setFullscreen(false, containerRef.current);
-          setIsFullscreen(after);
-        } else {
-          handleClose();
-        }
-      } else if (e.key === '+' || e.key === '=') {
-        applyZoomAtPoint(zoom * 1.25);
-      } else if (e.key === '-') {
-        applyZoomAtPoint(zoom / 1.25);
-      } else if (e.key === '0') {
-        resetView();
+    const el = viewport.current;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomAt(
+        view.current.zoom * Math.exp(-Math.max(-100, Math.min(100, event.deltaY)) * 0.008),
+        event.clientX,
+        event.clientY
+      );
+    };
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === '+' || event.key === '=') zoomAt(view.current.zoom * 1.25);
+      else if (event.key === '-') zoomAt(view.current.zoom / 1.25);
+      else if (event.key === '0') reset();
+      else if (event.key.startsWith('Arrow')) {
+        event.preventDefault();
+        view.current.x += event.key === 'ArrowLeft' ? -40 : event.key === 'ArrowRight' ? 40 : 0;
+        view.current.y += event.key === 'ArrowUp' ? -40 : event.key === 'ArrowDown' ? 40 : 0;
+        paint();
       }
     };
-    const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('fullscreenchange', onFsChange);
+    const fs = () => setFullscreen(Boolean(document.fullscreenElement));
+    el?.addEventListener('wheel', wheel, { passive: false });
+    dialog.current?.addEventListener('keydown', keys);
+    document.addEventListener('fullscreenchange', fs);
+    const currentDialog = dialog.current;
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('fullscreenchange', onFsChange);
+      el?.removeEventListener('wheel', wheel);
+      currentDialog?.removeEventListener('keydown', keys);
+      document.removeEventListener('fullscreenchange', fs);
     };
-  }, [image, zoom, applyZoomAtPoint, resetView, handleClose]);
-
+  }, [image?.url, zoomAt, reset, paint]);
   if (!image) return null;
-
-  const toggleFullscreen = async () => {
-    const next = await desktopBridge.setFullscreen(!isFullscreen, containerRef.current);
-    enteredFullscreenHereRef.current = next;
-    setIsFullscreen(next);
+  const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
   };
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await desktopBridge.saveImage(image.url, `sepidgpt-image-${Date.now()}.png`);
-    } finally {
-      setSaving(false);
+  const pointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const old = pointers.current.get(event.pointerId);
+    if (!old) return;
+    const previous = [...pointers.current.values()];
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const next = [...pointers.current.values()];
+    if (next.length === 2) {
+      const distance = (points: typeof next) =>
+        Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const before = {
+        x: (previous[0].x + previous[1].x) / 2,
+        y: (previous[0].y + previous[1].y) / 2
+      };
+      const after = { x: (next[0].x + next[1].x) / 2, y: (next[0].y + next[1].y) / 2 };
+      zoomAt(
+        (view.current.zoom * distance(next)) / Math.max(1, distance(previous)),
+        before.x,
+        before.y
+      );
+      view.current.x += after.x - before.x;
+      view.current.y += after.y - before.y;
+    } else if (next.length === 1) {
+      view.current.x += event.clientX - old.x;
+      view.current.y += event.clientY - old.y;
     }
+    paint();
   };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
-    applyZoomAtPoint(zoom * factor, e.clientX, e.clientY);
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault();
-    (e.currentTarget as HTMLDivElement).setPointerCapture?.(e.pointerId);
-    setIsDragging(true);
-    didDragRef.current = false;
-    dragStartRef.current = {
-      x: e.clientX - pan.x,
-      y: e.clientY - pan.y
-    };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    const nextX = e.clientX - dragStartRef.current.x;
-    const nextY = e.clientY - dragStartRef.current.y;
-    if (Math.abs(nextX - pan.x) > 3 || Math.abs(nextY - pan.y) > 3) {
-      didDragRef.current = true;
-    }
-    setPan({ x: nextX, y: nextY });
-  };
-
-  const handlePointerUp = () => {
-    setIsDragging(false);
-  };
-
+  const endPointer = (event: React.PointerEvent<HTMLDivElement>) =>
+    pointers.current.delete(event.pointerId);
   return (
     <div
-      ref={containerRef}
-      className="fixed inset-0 z-50 flex flex-col bg-black/92 backdrop-blur-md animate-fade-in select-none"
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.zoomImage}
+      tabIndex={-1}
+      className="image-viewer fixed inset-0 z-50 flex flex-col bg-[#111215] text-zinc-100"
     >
-      {/* Top Toolbar */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="titlebar-no-drag flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-2.5 py-2 text-white sm:px-4 sm:py-2.5"
-      >
-        <div className="hidden min-w-0 flex-1 truncate text-xs text-zinc-300 sm:block">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-2 py-2 sm:px-5">
+        <span className="hidden max-w-[35%] truncate text-sm text-zinc-300 sm:block">
           {image.caption || t.zoomImage}
-        </div>
-
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-1 sm:flex-initial sm:gap-1.5">
+        </span>
+        <div className="flex flex-wrap items-center justify-center gap-0.5">
           <button
-            type="button"
-            onClick={() => applyZoomAtPoint(zoom / 1.25)}
+            className="viewer-button"
             title={t.zoomOut}
-            className="rounded-lg p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"
+            onClick={() => zoomAt(view.current.zoom / 1.25)}
           >
-            <ZoomOut className="h-4 w-4" />
+            <ZoomOut size={19} />
           </button>
-
-          <span className="min-w-[46px] text-center font-mono text-xs text-zinc-200">
-            {Math.round(zoom * 100)}%
+          <span ref={percentage} className="w-14 text-center font-mono text-xs" aria-live="off">
+            100%
           </span>
-
           <button
-            type="button"
-            onClick={() => applyZoomAtPoint(zoom * 1.25)}
+            className="viewer-button"
             title={t.zoomIn}
-            className="rounded-lg p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"
+            onClick={() => zoomAt(view.current.zoom * 1.25)}
           >
-            <ZoomIn className="h-4 w-4" />
+            <ZoomIn size={19} />
           </button>
-
+          <button className="viewer-button" title={t.resetZoom} onClick={reset}>
+            <RotateCcw size={19} />
+          </button>
           <button
-            type="button"
-            onClick={resetView}
-            title={t.resetZoom}
-            className="rounded-lg p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"
+            className="viewer-button"
+            title={fullscreen ? t.exitFullscreen : t.fullscreen}
+            onClick={async () => {
+              const next = await desktopBridge.setFullscreen(!fullscreen, dialog.current);
+              fullscreenHere.current = next;
+              setFullscreen(next);
+            }}
           >
-            <RotateCcw className="h-4 w-4" />
+            {fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
           </button>
-
-          <div className="mx-1 h-4 w-px bg-white/15" />
-
           <button
-            type="button"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? t.exitFullscreen : t.fullscreen}
-            className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20 sm:px-3"
-          >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            <span className="hidden sm:inline">{isFullscreen ? t.exitFullscreen : t.fullscreen}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
+            className="viewer-button"
+            disabled={saving || failed}
             title={t.saveImage}
-            className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50 sm:px-3"
+            onClick={async () => {
+              setSaving(true);
+              setSaveError('');
+              try {
+                const extension = image.url.startsWith('data:image/svg+xml') ? 'svg' : 'png';
+                const result = await desktopBridge.saveImage(
+                  image.url,
+                  `sepidgpt-image-${Date.now()}.${extension}`
+                );
+                if (!result.ok && !result.canceled) setSaveError(result.error || 'Download failed');
+              } catch (error) {
+                setSaveError(String(error));
+              } finally {
+                setSaving(false);
+              }
+            }}
           >
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">{saving ? t.savingImage : t.saveImage}</span>
+            <Download size={19} />
           </button>
-
           <button
-            type="button"
-            onClick={handleClose}
-            className="ms-1 rounded-lg p-2 text-zinc-300 transition hover:bg-red-500/30 hover:text-white"
+            className="viewer-button ms-2"
+            aria-label="بستن / Close"
+            title="بستن / Close"
+            onClick={close}
           >
-            <X className="h-5 w-5" />
+            <X size={21} />
           </button>
         </div>
       </div>
-
-      {/* Image Viewport: wheel zooms on cursor, left-click drag pans */}
       <div
-        ref={viewportRef}
-        onWheel={handleWheel}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onClick={(e) => {
-          if (e.target === viewportRef.current && !didDragRef.current) {
-            handleClose();
-          }
-        }}
-        className={`flex flex-1 touch-none items-center justify-center overflow-hidden p-4 ${
-          isDragging ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
+        ref={viewport}
+        className="relative min-h-0 flex-1 touch-none overflow-hidden cursor-grab active:cursor-grabbing"
+        onPointerDown={pointerDown}
+        onPointerMove={pointerMove}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
+        onLostPointerCapture={endPointer}
+        onDoubleClick={(event) =>
+          view.current.zoom > 1 ? reset() : zoomAt(2, event.clientX, event.clientY)
+        }
       >
-        <img
-          src={image.url}
-          alt={image.caption || 'preview'}
-          draggable={false}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            if (zoom > 1) {
-              resetView();
-            } else {
-              applyZoomAtPoint(2, e.clientX, e.clientY);
-            }
-          }}
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-            transformOrigin: 'center center'
-          }}
-          className={`max-h-full max-w-full rounded-lg object-contain shadow-2xl ${
-            isDragging ? '' : 'transition-transform duration-100 ease-out'
-          }`}
-        />
+        {failed ? (
+          <p role="alert" className="absolute inset-0 grid place-items-center p-8 text-center">
+            تصویر در دسترس نیست / Image unavailable
+          </p>
+        ) : (
+          <div className="pointer-events-none absolute inset-4 flex items-center justify-center">
+            <img
+              ref={picture}
+              src={image.url}
+              alt={image.caption || t.zoomImage}
+              draggable={false}
+              onError={() => setFailed(true)}
+              className="max-h-full max-w-full select-none object-contain"
+            />
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs text-zinc-400">
+        <span>
+          {document.documentElement.lang === 'fa'
+            ? 'اسکرول یا دو انگشت برای زوم · کشیدن برای جابه‌جایی'
+            : 'Scroll or pinch to zoom · Drag to pan'}
+        </span>
+        <span dir="ltr">+ / − / 0 / Esc</span>
+        {saveError && (
+          <span role="alert" className="text-red-400">
+            {saveError}
+          </span>
+        )}
       </div>
     </div>
   );
-};
+}

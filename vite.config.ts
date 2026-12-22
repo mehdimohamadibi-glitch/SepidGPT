@@ -14,18 +14,12 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          'markdown-math': [
-            'react-markdown',
-            'remark-gfm',
-            'remark-math',
-            'rehype-katex',
-            'rehype-highlight',
-            'katex',
-            'highlight.js'
-          ],
-          icons: ['lucide-react']
+        manualChunks(id) {
+          // Include jsx-runtime explicitly: placing it with Markdown would eagerly load
+          // the entire scientific renderer even on the empty welcome screen.
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-vendor';
+          if (id.includes('/node_modules/lucide-react/')) return 'icons';
+          if (/\/node_modules\/(react-markdown|remark-gfm|remark-math|rehype-katex|rehype-highlight|katex|highlight.js)\//.test(id)) return 'markdown-math';
         }
       }
     }

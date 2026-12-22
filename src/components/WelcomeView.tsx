@@ -1,21 +1,23 @@
-import React from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Code2,
+  Cpu,
   ExternalLink,
   GitBranch,
   KeyRound,
-  ShieldCheck,
-  Wifi
+  Languages,
+  Play,
+  Sigma
 } from 'lucide-react';
-import { Language } from '../types';
+import type { Language } from '../types';
 import { getQuickPrompts } from '../constants/models';
-import { Translations } from '../i18n/translations';
+import type { Translations } from '../i18n/translations';
 import { GITHUB_REPO_URL, desktopBridge } from '../services/bridge';
-import sepidLogo from '../assets/sepid-logo.png';
+import logo from '../assets/sepid-logo.png';
 
-interface WelcomeViewProps {
+interface Props {
   hasApiKey: boolean;
   baseUrl: string;
   language: Language;
@@ -23,126 +25,127 @@ interface WelcomeViewProps {
   onOpenSettings: () => void;
   onOpenGuide: () => void;
   onSelectPrompt: (prompt: string) => void;
+  onOpenDemo: () => void;
 }
-
-export const WelcomeView: React.FC<WelcomeViewProps> = ({
+export function WelcomeView({
   hasApiKey,
   baseUrl,
   language,
-  t,
   onOpenSettings,
   onOpenGuide,
-  onSelectPrompt
-}) => {
-  const quickPrompts = getQuickPrompts(language);
-  const ArrowIcon = language === 'fa' ? ArrowLeft : ArrowRight;
-
+  onSelectPrompt,
+  onOpenDemo
+}: Props) {
+  const en = language === 'en';
+  const Arrow = en ? ArrowRight : ArrowLeft;
+  const icons = [Code2, Sigma, Cpu, Languages];
   return (
-    <div className="touch-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-8">
-      <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center text-center animate-fade-in">
-        <div className="w-full space-y-4 sm:space-y-6">
-          <img
-            src={sepidLogo}
-            alt="SepidGPT"
-            className="mx-auto h-14 w-14 rounded-2xl object-contain shadow-md sm:h-16 sm:w-16"
-          />
-
-          <div className="space-y-1.5 sm:space-y-2">
-            <h1 className="text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-              {t.welcomeTitle}
-            </h1>
-            <p className="text-xs leading-6 text-[var(--text-secondary)] sm:text-sm">
-              {t.welcomeSubtitle}
-            </p>
-          </div>
-
-          {!hasApiKey ? (
-            <div className="mx-auto max-w-lg rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-4 text-start sm:p-5">
-              <div className="flex items-start gap-3">
-                <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
-                <div className="min-w-0 flex-1 space-y-2 text-xs leading-6 text-[var(--text-primary)]">
-                  <div className="text-sm font-bold">{t.quickSetupTitle}</div>
-                  <ol className="list-decimal space-y-1 ps-4 text-[var(--text-secondary)]">
-                    <li>{t.quickSetupStep1}</li>
-                    <li>{t.quickSetupStep2}</li>
-                    <li>{t.quickSetupStep3}</li>
-                  </ol>
-                  <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                    <button
-                      type="button"
-                      onClick={onOpenSettings}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
-                    >
-                      <span>{t.enterApiKeyBtn}</span>
-                      <ArrowIcon className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onOpenGuide}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      <span>{t.usageGuideBtn}</span>
-                    </button>
-                  </div>
-                </div>
+    <div className="welcome-scroll touch-scroll min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 sm:py-12">
+      <div className="mx-auto flex min-h-full w-full max-w-[680px] flex-col justify-center gap-8 sm:gap-10">
+        <div className="flex items-center gap-3">
+          <img src={logo} width="42" height="42" alt="SepidGPT" className="rounded-xl" />
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            {en ? 'A little space for big ideas' : 'یک فضای ساده، برای فکرهای بزرگ'}
+          </span>
+        </div>
+        <div className="space-y-4">
+          <h1 className="text-[30px] font-semibold leading-[1.55] tracking-tight sm:text-[40px]">
+            {en ? 'What shall we work on?' : 'از کجا شروع کنیم؟'}
+          </h1>
+          <p className="max-w-lg text-sm leading-8 text-[var(--text-secondary)]">
+            {en
+              ? 'Write, build, and work through the details. Your models in one place, with Persian, equations, and diagrams that stay readable.'
+              : 'بنویس، بساز، مسئله حل کن. مدل‌های دلخواهت در یک جا، با فارسی خوانا، فرمول‌های مرتب و نمودارهای واضح.'}
+          </p>
+        </div>
+        {!hasApiKey ? (
+          <div className="setup-panel flex flex-col gap-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div className="flex items-start gap-3">
+              <KeyRound size={20} className="mt-1 shrink-0 text-[var(--accent)]" />
+              <div>
+                <h2 className="text-sm font-semibold">
+                  {en ? 'Bring your API key' : 'کلید API را وصل کن'}
+                </h2>
+                <p className="mt-1 text-xs leading-6 text-[var(--text-secondary)]">
+                  {en
+                    ? 'GapGPT or an OpenAI compatible provider.'
+                    : 'گپ‌جی‌پی‌تی یا هر سرویس سازگار با OpenAI.'}
+                </p>
               </div>
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs text-emerald-500">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span>{t.readyToAnswer}</span>
-                <span className="text-[var(--text-muted)]">•</span>
-                <span className="flex items-center gap-1 font-mono text-[11px]" dir="ltr">
-                  <Wifi className="h-3 w-3 shrink-0" />
-                  {baseUrl.replace(/^https?:\/\//, '')}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenGuide}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--text-primary)]"
-              >
-                <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
-                <span>{t.usageGuideBtn}</span>
-              </button>
-            </div>
-          )}
-
-          {/* Quick Prompt Cards */}
-          <div className="grid grid-cols-1 gap-2.5 pt-1 text-start sm:grid-cols-2 sm:gap-3 sm:pt-2">
-            {quickPrompts.map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                onClick={() => onSelectPrompt(item.prompt)}
-                className="group rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-3 text-start transition hover:border-[var(--accent)]/50 hover:bg-[var(--bg-hover)] sm:p-3.5"
-              >
-                <div className="text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
-                  {item.title}
-                </div>
-                <div className="mt-1 text-[11px] leading-5 text-[var(--text-muted)]">
-                  {item.subtitle}
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {/* GitHub subtle link */}
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={() => desktopBridge.openExternal(GITHUB_REPO_URL)}
-              className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] transition hover:text-[var(--accent)]"
-            >
-              <GitBranch className="h-3.5 w-3.5" />
-              <span>SepidGPT • GitHub</span>
-              <ExternalLink className="h-3 w-3" />
+            <button onClick={onOpenSettings} className="primary-button shrink-0">
+              {en ? 'Set up connection' : 'تنظیم اتصال'}
+              <Arrow size={16} />
             </button>
           </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <KeyRound size={15} className="text-[var(--accent)]" />
+            <span>{en ? 'Configured endpoint' : 'سرور تنظیم‌شده'}</span>
+            <bdi className="font-mono text-[11px]">{baseUrl.replace(/^https?:\/\//, '')}</bdi>
+          </div>
+        )}
+        <div>
+          <div className="mb-3 flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>{en ? 'Make it a starting point' : 'برای شروع یک ایده بردار'}</span>
+            <span>{en ? 'Edit before sending' : 'قبل از ارسال ویرایش کن'}</span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {getQuickPrompts(language).map((item, i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  key={item.title}
+                  onClick={() => onSelectPrompt(item.prompt)}
+                  className="prompt-option group flex items-start gap-3 rounded-xl p-3.5 text-start"
+                >
+                  <Icon
+                    size={19}
+                    className="mt-1 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent)]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="text-sm font-medium">{item.title}</span>
+                    <p className="mt-1 text-xs leading-6 text-[var(--text-muted)]">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                  <Arrow
+                    size={15}
+                    className="mt-1 text-[var(--text-muted)] opacity-0 group-hover:opacity-100"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-4 border-t border-[var(--border-color)] pt-5 text-xs">
+          <button
+            onClick={onOpenDemo}
+            className="inline-flex items-center gap-2 font-medium text-[var(--accent)]"
+          >
+            <Play size={14} />
+            {en ? 'Explore a sample chat' : 'دیدن نمونهٔ گفت‌وگو'}
+            <span className="text-[10px] font-normal text-[var(--text-muted)]">
+              {en ? 'No API key needed' : 'بدون کلید API'}
+            </span>
+          </button>
+          <button
+            onClick={onOpenGuide}
+            className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]"
+          >
+            <BookOpen size={14} />
+            {en ? 'Quick guide' : 'راهنمای شروع'}
+          </button>
+          <button
+            onClick={() => desktopBridge.openExternal(GITHUB_REPO_URL)}
+            className="ms-auto inline-flex items-center gap-1.5 text-[var(--text-muted)]"
+          >
+            <GitBranch size={14} />
+            GitHub
+            <ExternalLink size={12} />
+          </button>
         </div>
       </div>
     </div>
   );
-};
+}

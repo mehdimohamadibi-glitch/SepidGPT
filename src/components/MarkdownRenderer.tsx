@@ -7,12 +7,14 @@ import rehypeHighlight from 'rehype-highlight';
 import { Check, Copy, Table as TableIcon, Terminal } from 'lucide-react';
 import { desktopBridge } from '../services/bridge';
 import { AsciiCircuitBlock, MermaidBlock, SvgDiagramBlock } from './DiagramBlock';
+import 'katex/dist/katex.min.css';
 
 interface MarkdownRendererProps {
   content: string;
   isStreaming?: boolean;
   copyCodeLabel?: string;
   copiedLabel?: string;
+  onPreviewImage?: (image: { url: string; caption?: string }) => void;
 }
 
 const LATEX_ENV_REGEX =
@@ -106,7 +108,7 @@ function getBlockDir(children: React.ReactNode): 'rtl' | 'auto' {
  */
 export function preprocessLatexAndStructure(markdown: string): string {
   if (!markdown) return '';
-  const segments = markdown.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g);
+  const segments = markdown.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]+`)/g);
 
   return segments
     .map((segment, index) => {
@@ -130,10 +132,7 @@ export function preprocessLatexAndStructure(markdown: string): string {
           let s = sub;
 
           // Ensure blank lines around Markdown tables so remark-gfm always parses them
-          s = s.replace(
-            /([^\n])\n([ \t]*\|[^\n]+\|\n[ \t]*\|[ \t:|-]+\|)/g,
-            '$1\n\n$2'
-          );
+          s = s.replace(/([^\n])\n([ \t]*\|[^\n]+\|\n[ \t]*\|[ \t:|-]+\|)/g, '$1\n\n$2');
 
           // 1) Convert \[ ... \] display math into $$ ... $$
           s = s.replace(/\\\[([\s\S]*?)\\\]/g, (_match, inner: string) => {
@@ -153,11 +152,14 @@ export function preprocessLatexAndStructure(markdown: string): string {
           });
 
           // 4) Wrap bare \begin{equation}...\end{equation} etc. outside $$...$$
-          const envSplit = s.split(/(\$\$[\s\S]*?\$\$)/g);
+          const envSplit = s.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g);
           s = envSplit
             .map((part, i) => {
               if (i % 2 === 1) return part;
-              return part.replace(LATEX_ENV_REGEX, (envBlock) => `\n\n$$\n${envBlock.trim()}\n$$\n\n`);
+              return part.replace(
+                LATEX_ENV_REGEX,
+                (envBlock) => `\n\n$$\n${envBlock.trim()}\n$$\n\n`
+              );
             })
             .join('');
 
@@ -182,35 +184,15 @@ export function preprocessLatexAndStructure(markdown: string): string {
           // Restore math tokens, promoting multi-step / heavy inline equations into clean display boxes
           s = s.replace(
             /@@MATH_(\d+)@@([ \t]*[.,،؛:](?=[ \t]*(?:\n|$|[\u0600-\u06FFa-zA-Z])))?/g,
-            (full, idxStr: string, trailingPunct = '', offset: number, whole: string) => {
+            (_full, idxStr: string, trailingPunct = '') => {
               const raw = mathTokens[Number(idxStr)];
+              if (!raw) return _full;
               if (raw.startsWith('$$')) {
                 const inner = raw.slice(2, -2).trim();
                 return `\n\n$$\n${inner}\n$$\n\n`;
               }
 
               const inner = raw.slice(1, -1).trim();
-              const lineStart = whole.lastIndexOf('\n', offset) + 1;
-              const lineEnd = whole.indexOf('\n', offset);
-              const line = whole.slice(lineStart, lineEnd === -1 ? whole.length : lineEnd);
-              const isInTable = line.trim().startsWith('|');
-              const isInHeading = /^\s*#{1,6}\s/.test(line);
-              const prevChar = offset > 0 ? whole[offset - 1] : '';
-              const nextChar =
-                offset + full.length < whole.length ? whole[offset + full.length] : '';
-              const insideParens = prevChar === '(' || nextChar === ')';
-
-              const hasChainOrBigOp =
-                /\\(?:Rightarrow|implies|iff|longrightarrow|int|iint|sum|prod|lim|begin\{)/.test(
-                  inner
-                );
-              const isSignificantEq =
-                inner.includes('=') && (inner.length >= 18 || inner.includes('\\frac'));
-
-              if (!isInTable && !isInHeading && !insideParens && (hasChainOrBigOp || isSignificantEq)) {
-                return `\n\n$$\n${inner}\n$$\n\n`;
-              }
-
               return `$${inner}$${trailingPunct}`;
             }
           );
@@ -358,14 +340,16 @@ const CodeBlock: React.FC<{
         </button>
       </div>
       <div className="overflow-x-auto p-3.5 font-mono text-[13px] leading-relaxed" dir="ltr">
-        <code className={className}>{children}</code>
+        <pre className="!m-0">
+          <code className={className}>{children}</code>
+        </pre>
       </div>
     </div>
   );
 };
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
-  ({ content, isStreaming, copyCodeLabel = 'کپی کد', copiedLabel = 'کپی شد' }) => {
+  ({ content, isStreaming, copyCodeLabel = 'کپی کد', copiedLabel = 'کپی شد', onPreviewImage }) => {
     const sections = useMemo(() => {
       const normalized = preprocessLatexAndStructure(content);
       const withCursor = isStreaming && normalized ? `${normalized} ▍` : normalized;
@@ -383,7 +367,13 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
             const rawCode = extractTextFromChildren(child.props.children).replace(/\n$/, '');
 
             if (lang === 'mermaid') {
-              return <MermaidBlock code={rawCode} isStreaming={isStreaming} />;
+              return (
+                <MermaidBlock
+                  code={rawCode}
+                  isStreaming={isStreaming}
+                  onPreviewImage={onPreviewImage}
+                />
+              );
             }
 
             if (
@@ -392,7 +382,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
                 rawCode.trim().startsWith('<svg') &&
                 rawCode.trim().endsWith('</svg>'))
             ) {
-              return <SvgDiagramBlock code={rawCode} />;
+              return <SvgDiagramBlock code={rawCode} onPreviewImage={onPreviewImage} />;
             }
 
             if (
@@ -404,11 +394,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
             }
 
             return (
-              <CodeBlock
-                className={cls}
-                copyCodeLabel={copyCodeLabel}
-                copiedLabel={copiedLabel}
-              >
+              <CodeBlock className={cls} copyCodeLabel={copyCodeLabel} copiedLabel={copiedLabel}>
                 {child.props.children}
               </CodeBlock>
             );
@@ -423,6 +409,30 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
         },
         td({ children }: { children?: React.ReactNode }) {
           return <td dir={getBlockDir(children)}>{children}</td>;
+        },
+        img({ src, alt }: { src?: string; alt?: string }) {
+          if (!src) return null;
+          return (
+            <span className="markdown-image">
+              <button
+                type="button"
+                className="cursor-zoom-in"
+                aria-label={alt || 'بزرگ‌نمایی تصویر'}
+                onClick={() => onPreviewImage?.({ url: src, caption: alt })}
+              >
+                <img
+                  src={src}
+                  alt={alt || 'تصویر'}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.alt = 'تصویر در دسترس نیست / Image unavailable';
+                  }}
+                />
+              </button>
+              {alt && <span className="block text-xs text-[var(--text-muted)]">{alt}</span>}
+            </span>
+          );
         },
         a({ href, children }: { href?: string; children?: React.ReactNode }) {
           return (
@@ -458,7 +468,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
           return <blockquote dir={getBlockDir(children)}>{children}</blockquote>;
         }
       }),
-      [copyCodeLabel, copiedLabel, isStreaming]
+      [copyCodeLabel, copiedLabel, isStreaming, onPreviewImage]
     );
 
     return (
@@ -477,7 +487,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[
                 [rehypeKatex, { strict: 'ignore', throwOnError: false }],
-                [rehypeHighlight, { detect: true, ignoreMissing: true }]
+                [rehypeHighlight, { detect: false, ignoreMissing: true }]
               ]}
               components={markdownComponents}
             >

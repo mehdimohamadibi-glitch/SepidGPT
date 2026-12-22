@@ -14,6 +14,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  quality:
+    name: TypeScript, regression tests and web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SepidGPT-Web
+          path: dist
+          if-no-files-found: error
+
   build-windows:
     name: Windows Desktop (Tauri .exe)
     runs-on: windows-latest
@@ -96,7 +113,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: [build-windows, build-android]
+    needs: [quality, build-windows, build-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

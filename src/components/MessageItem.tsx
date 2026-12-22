@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   AlertTriangle,
   Binary,
@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { ChatMessage, Language } from '../types';
 import { Translations } from '../i18n/translations';
-import { MarkdownRenderer } from './MarkdownRenderer';
+const MarkdownRenderer = lazy(() =>
+  import('./MarkdownRenderer').then((m) => ({ default: m.MarkdownRenderer }))
+);
 import { desktopBridge } from '../services/bridge';
 
 interface MessageItemProps {
@@ -122,9 +124,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                         <button
                           key={att.id}
                           type="button"
-                          onClick={() =>
-                            onPreviewImage?.({ url: att.data, caption: att.name })
-                          }
+                          onClick={() => onPreviewImage?.({ url: att.data, caption: att.name })}
                           title={t.zoomImage}
                           className="group/img relative overflow-hidden rounded-lg border border-[var(--border-color)]"
                         >
@@ -212,7 +212,11 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                     title={t.copyMessage}
                     className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   >
-                    {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
                     <span>{copied ? t.copied : t.copyText}</span>
                   </button>
                   {onEditUserMessage && (
@@ -252,7 +256,10 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
             <div className="mb-1 flex items-center gap-2 text-xs text-[var(--text-muted)]">
               <span className="font-semibold text-[var(--text-secondary)]">SepidGPT</span>
               {message.model && (
-                <span className="rounded-md border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-[11px]" dir="ltr">
+                <span
+                  className="rounded-md border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-[11px]"
+                  dir="ltr"
+                >
                   {message.model}
                 </span>
               )}
@@ -289,12 +296,17 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                     <span>{message.progressText || t.receivingResponse}</span>
                   </div>
                 ) : (
-                  <MarkdownRenderer
-                    content={message.content}
-                    isStreaming={message.isStreaming}
-                    copyCodeLabel={t.copyCode}
-                    copiedLabel={t.copied}
-                  />
+                  <Suspense
+                    fallback={<p className="whitespace-pre-wrap text-sm">{message.content}</p>}
+                  >
+                    <MarkdownRenderer
+                      content={message.content}
+                      isStreaming={message.isStreaming}
+                      copyCodeLabel={t.copyCode}
+                      copiedLabel={t.copied}
+                      onPreviewImage={onPreviewImage}
+                    />
+                  </Suspense>
                 )}
 
                 {message.generatedImages && message.generatedImages.length > 0 && (
@@ -432,7 +444,11 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                       dir="ltr"
                       className="overflow-x-auto rounded-lg bg-[var(--code-bg)] p-2.5 font-mono text-[11px] text-zinc-300"
                     >
-                      [{message.embeddingResult.vector.slice(0, 14).map((n) => n.toFixed(6)).join(', ')}
+                      [
+                      {message.embeddingResult.vector
+                        .slice(0, 14)
+                        .map((n) => n.toFixed(6))
+                        .join(', ')}
                       {message.embeddingResult.vector.length > 14 ? ', ...' : ''}]
                     </div>
                   </div>
@@ -445,7 +461,11 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                       onClick={handleCopy}
                       className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                     >
-                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
                       <span>{copied ? t.copied : t.copyText}</span>
                     </button>
 

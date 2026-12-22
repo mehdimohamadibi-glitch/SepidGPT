@@ -545,9 +545,9 @@ export function getQuickPrompts(lang: Language): Array<{ title: string; subtitle
         prompt: 'Solve the integral of ln(x) dx step by step and verify the result by differentiation.'
       },
       {
-        title: 'Emergency Checklist',
-        subtitle: 'Quick resilient workflow & offline backup',
-        prompt: 'Give me a short practical checklist for backing up important project files safely on Windows.'
+        title: 'Logic & circuits',
+        subtitle: 'Explore logic gates and signal flow',
+        prompt: 'Explain a full adder with Boolean equations, a truth table and a labeled SVG circuit diagram.'
       },
       {
         title: 'Write & Translate',
@@ -568,9 +568,9 @@ export function getQuickPrompts(lang: Language): Array<{ title: string; subtitle
       prompt: 'انتگرال ln(x) dx را مرحله‌به‌مرحله با فرمول‌های خوانا حل کن و با مشتق‌گیری صحتش را نشان بده.'
     },
     {
-      title: 'کمک در شرایط اضطراری',
-      subtitle: 'دسترسی سریع به چک‌لیست و راهنما',
-      prompt: 'یک چک‌لیست کوتاه و کاربردی برای پشتیبان‌گیری امن از داده‌های مهم روی ویندوز آماده کن.'
+      title: 'مدار و منطق دیجیتال',
+      subtitle: 'تحلیل مدار با نمودار و جدول درستی',
+      prompt: 'یک جمع‌کننده کامل را با معادلات بولی، جدول درستی و مدار SVG با برچسب‌های خوانا توضیح بده.'
     },
     {
       title: 'نگارش و ترجمه',

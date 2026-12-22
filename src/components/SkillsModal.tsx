@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, Pencil, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import { Language, SkillItem } from '../types';
 import { Translations } from '../i18n/translations';
+
+import { useDialog } from '../hooks/useDialog';
 
 interface SkillsModalProps {
   isOpen: boolean;
@@ -22,6 +24,8 @@ export const SkillsModal: React.FC<SkillsModalProps> = ({
   onClose,
   onSaveSkills
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialog(dialogRef, isOpen, onClose);
   const [draftSkills, setDraftSkills] = useState<SkillItem[]>(skills);
   const [draftActiveIds, setDraftActiveIds] = useState<string[]>(activeSkillIds);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -32,9 +36,7 @@ export const SkillsModal: React.FC<SkillsModalProps> = ({
   if (!isOpen) return null;
 
   const toggleActive = (id: string) => {
-    setDraftActiveIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setDraftActiveIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const resetForm = () => {
@@ -103,7 +105,14 @@ export const SkillsModal: React.FC<SkillsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-sm animate-fade-in sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={language === 'fa' ? 'مدیریت اسکیل‌ها' : 'Skills'}
+        tabIndex={-1}
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl"
+      >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-color)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
@@ -257,7 +266,9 @@ export const SkillsModal: React.FC<SkillsModalProps> = ({
                           </span>
                         </div>
                         {displayDesc && (
-                          <div className="text-[11px] text-[var(--text-secondary)]">{displayDesc}</div>
+                          <div className="text-[11px] text-[var(--text-secondary)]">
+                            {displayDesc}
+                          </div>
                         )}
                         <div
                           className="rounded-lg bg-[var(--bg-primary)]/70 p-2 font-sans text-[11px] leading-5 text-[var(--text-muted)]"

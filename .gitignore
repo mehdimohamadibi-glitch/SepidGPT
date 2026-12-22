@@ -6,6 +6,8 @@ release/
 Thumbs.db
 .env
 .env.local
+.env.*
+!.env.example
 
 # Tauri build & generated artifacts
 src-tauri/target/

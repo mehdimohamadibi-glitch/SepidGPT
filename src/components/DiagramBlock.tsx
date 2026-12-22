@@ -1,67 +1,36 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { Check, Code2, Copy, Cpu, Download, Eye, GitBranch, SunMoon } from 'lucide-react';
+import {
+  Check,
+  Code2,
+  Copy,
+  Cpu,
+  Download,
+  Eye,
+  GitBranch,
+  SunMoon,
+  Maximize2
+} from 'lucide-react';
 import { desktopBridge } from '../services/bridge';
-
-/**
- * Sanitizes an SVG string by stripping scriptable elements, event handlers,
- * and dangerous URI schemes while keeping vector schematic primitives intact.
- */
-function sanitizeSvg(rawSvg: string): string | null {
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(rawSvg.trim(), 'image/svg+xml');
-    const parseErr = doc.querySelector('parsererror');
-    const svgEl = doc.documentElement;
-    if (parseErr || !svgEl || svgEl.tagName.toLowerCase() !== 'svg') {
-      return null;
-    }
-
-    const forbiddenTags = ['script', 'foreignobject', 'iframe', 'object', 'embed', 'link', 'meta'];
-    for (const tag of forbiddenTags) {
-      svgEl.querySelectorAll(tag).forEach((el) => el.remove());
-    }
-
-    const allNodes = [svgEl, ...Array.from(svgEl.querySelectorAll('*'))];
-    for (const el of allNodes) {
-      for (const attr of Array.from(el.attributes)) {
-        const name = attr.name.toLowerCase();
-        const val = attr.value.trim().toLowerCase();
-        if (name.startsWith('on')) {
-          el.removeAttribute(attr.name);
-        } else if (
-          (name === 'href' || name === 'xlink:href' || name === 'src') &&
-          (val.startsWith('javascript:') || val.startsWith('data:text/html'))
-        ) {
-          el.removeAttribute(attr.name);
-        }
-      }
-    }
-
-    if (!svgEl.getAttribute('viewBox')) {
-      const w = parseFloat(svgEl.getAttribute('width') || '600') || 600;
-      const h = parseFloat(svgEl.getAttribute('height') || '360') || 360;
-      svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    }
-
-    svgEl.removeAttribute('width');
-    svgEl.removeAttribute('height');
-    svgEl.setAttribute('style', 'max-width: 100%; width: 100%; height: auto; display: block;');
-
-    return new XMLSerializer().serializeToString(svgEl);
-  } catch {
-    return null;
-  }
-}
+import { renderMermaid, sanitizeSvg, svgImageUrl } from '../services/diagrams';
 
 export const MermaidBlock: React.FC<{
   code: string;
   isStreaming?: boolean;
-}> = ({ code, isStreaming }) => {
+  onPreviewImage?: (image: { url: string; caption?: string }) => void;
+}> = ({ code, isStreaming, onPreviewImage }) => {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [svgOutput, setSvgOutput] = useState<string>('');
   const [renderError, setRenderError] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => {
+    const observer = new MutationObserver(() =>
+      setDark(document.documentElement.classList.contains('dark'))
+    );
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,16 +39,7 @@ export const MermaidBlock: React.FC<{
 
     (async () => {
       try {
-        const mermaidMod = await import('mermaid');
-        const mermaid = mermaidMod.default;
-        const isDark = document.documentElement.classList.contains('dark');
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: 'strict',
-          theme: isDark ? 'dark' : 'default',
-          fontFamily: 'Vazirmatn, system-ui, sans-serif'
-        });
-        const { svg } = await mermaid.render(`mmd_${uid}_${Date.now()}`, trimmed);
+        const svg = await renderMermaid(`mmd_${uid}_${Date.now()}`, trimmed, dark);
         if (!cancelled) {
           setSvgOutput(svg);
           setRenderError(null);
@@ -94,7 +54,7 @@ export const MermaidBlock: React.FC<{
     return () => {
       cancelled = true;
     };
-  }, [code, uid, isStreaming]);
+  }, [code, uid, isStreaming, dark]);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(code).catch(() => {});
@@ -111,12 +71,12 @@ export const MermaidBlock: React.FC<{
 
   return (
     <div className="my-3.5 overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-sm">
-      <div className="flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
         <div className="flex items-center gap-2 font-medium">
           <GitBranch className="h-3.5 w-3.5 text-[var(--accent)]" />
           <span>دیاگرام / Mermaid</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
           {svgOutput && (
             <button
               type="button"
@@ -140,13 +100,20 @@ export const MermaidBlock: React.FC<{
             onClick={handleCopy}
             className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] hover:bg-[var(--bg-hover)]"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
           </button>
         </div>
       </div>
 
       {showCode || isStreaming || renderError || !svgOutput ? (
-        <div className="overflow-x-auto bg-[var(--code-bg)] p-3.5 font-mono text-xs text-zinc-200" dir="ltr">
+        <div
+          className="overflow-x-auto bg-[var(--code-bg)] p-3.5 font-mono text-xs text-zinc-200"
+          dir="ltr"
+        >
           {renderError && !showCode && !isStreaming && (
             <div className="mb-2 rounded-lg bg-amber-500/15 px-2.5 py-1.5 font-sans text-[11px] text-amber-400">
               نمایش کد خام نمودار (ساختار استاندارد Mermaid تکمیل نشد)
@@ -155,17 +122,28 @@ export const MermaidBlock: React.FC<{
           <pre className="m-0 whitespace-pre">{code}</pre>
         </div>
       ) : (
-        <div
-          className="flex justify-center overflow-x-auto p-4 [&_svg]:max-w-full"
-          dir="ltr"
-          dangerouslySetInnerHTML={{ __html: svgOutput }}
-        />
+        <div className="flex justify-center overflow-x-auto p-4 [&_svg]:max-w-full" dir="ltr">
+          <button
+            type="button"
+            title="بزرگ‌نمایی نمودار"
+            className="diagram-preview"
+            onClick={() => onPreviewImage?.({ url: svgImageUrl(svgOutput), caption: 'Mermaid' })}
+          >
+            <img src={svgImageUrl(svgOutput)} alt="نمودار Mermaid" />
+            <span>
+              <Maximize2 size={16} /> بزرگ‌نمایی
+            </span>
+          </button>
+        </div>
       )}
     </div>
   );
 };
 
-export const SvgDiagramBlock: React.FC<{ code: string }> = ({ code }) => {
+export const SvgDiagramBlock: React.FC<{
+  code: string;
+  onPreviewImage?: (image: { url: string; caption?: string }) => void;
+}> = ({ code, onPreviewImage }) => {
   const [showCode, setShowCode] = useState(false);
   const [lightCanvas, setLightCanvas] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -186,12 +164,12 @@ export const SvgDiagramBlock: React.FC<{ code: string }> = ({ code }) => {
 
   return (
     <div className="my-3.5 overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-sm">
-      <div className="flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
         <div className="flex items-center gap-2 font-medium">
           <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" />
           <span>شماتیک مدار / SVG</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
           {sanitized && !showCode && (
             <button
               type="button"
@@ -223,13 +201,20 @@ export const SvgDiagramBlock: React.FC<{ code: string }> = ({ code }) => {
             onClick={handleCopy}
             className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] hover:bg-[var(--bg-hover)]"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
           </button>
         </div>
       </div>
 
       {showCode || !sanitized ? (
-        <div className="overflow-x-auto bg-[var(--code-bg)] p-3.5 font-mono text-xs text-zinc-200" dir="ltr">
+        <div
+          className="overflow-x-auto bg-[var(--code-bg)] p-3.5 font-mono text-xs text-zinc-200"
+          dir="ltr"
+        >
           <pre className="m-0 whitespace-pre">{code}</pre>
         </div>
       ) : (
@@ -238,8 +223,19 @@ export const SvgDiagramBlock: React.FC<{ code: string }> = ({ code }) => {
             lightCanvas ? 'bg-[#fcfcfd] text-zinc-900' : 'bg-[#121216] text-zinc-100'
           }`}
           dir="ltr"
-          dangerouslySetInnerHTML={{ __html: sanitized }}
-        />
+        >
+          <button
+            type="button"
+            title="بزرگ‌نمایی مدار"
+            className="diagram-preview"
+            onClick={() => onPreviewImage?.({ url: svgImageUrl(sanitized), caption: 'SVG' })}
+          >
+            <img src={svgImageUrl(sanitized)} alt="شماتیک مدار" />
+            <span>
+              <Maximize2 size={16} /> بزرگ‌نمایی
+            </span>
+          </button>
+        </div>
       )}
     </div>
   );
@@ -266,7 +262,11 @@ export const AsciiCircuitBlock: React.FC<{ code: string }> = ({ code }) => {
           onClick={handleCopy}
           className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-zinc-300 hover:bg-white/10 hover:text-white"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-emerald-400" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
           <span>{copied ? 'کپی شد' : 'کپی'}</span>
         </button>
       </div>

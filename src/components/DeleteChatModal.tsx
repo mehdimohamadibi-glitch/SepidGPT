@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { Translations } from '../i18n/translations';
+
+import { useDialog } from '../hooks/useDialog';
 
 interface DeleteChatModalProps {
   chatTitle: string | null;
@@ -17,13 +19,25 @@ export const DeleteChatModal: React.FC<DeleteChatModalProps> = ({
   onMoveToTrash,
   onDeleteForever
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialog(dialogRef, Boolean(chatTitle), onCancel);
+  useEffect(() => {
+    setPermanentChecked(false);
+  }, [chatTitle]);
   const [permanentChecked, setPermanentChecked] = useState(false);
 
   if (!chatTitle) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.deleteConfirmTitle}
+        tabIndex={-1}
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-[var(--border-color)] px-5 py-3.5">
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
             <AlertTriangle className="h-4 w-4 text-amber-500" />

@@ -297,7 +297,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     placeholderChatMobile: 'پیام خود را بنویسید...',
     stopGenerating: 'توقف تولید',
     send: 'ارسال',
-    footerEncryptedNote: 'ذخیره محلی امن روی دستگاه شما • حافظه گفتگو در تغییر مدل حفظ می‌شود',
+    footerEncryptedNote: 'ذخیره روی همین دستگاه • امکان دریافت پشتیبان از منوی کناری',
     copyMessage: 'کپی پیام',
     copyText: 'کپی متن',
     copyCode: 'کپی کد',

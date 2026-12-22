@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   BookOpen,
@@ -27,6 +27,7 @@ import { ENDPOINT_PRESETS, SYSTEM_PROMPT_PRESETS } from '../constants/models';
 import { Translations } from '../i18n/translations';
 import { GITHUB_REPO_URL, desktopBridge } from '../services/bridge';
 import { UsageGuideSection } from './UsageGuideSection';
+import { useDialog } from '../hooks/useDialog';
 import sepidLogo from '../assets/sepid-logo.png';
 
 export type SettingsTab = 'connection' | 'behavior' | 'guide';
@@ -37,7 +38,7 @@ interface SettingsModalProps {
   settings: AppSettings;
   t: Translations;
   onClose: () => void;
-  onSave: (updated: AppSettings, discoveredModels?: string[]) => void;
+  onSave: (updated: AppSettings, discoveredModels?: string[]) => Promise<void>;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -48,10 +49,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onSave
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialog(dialogRef, isOpen, onClose);
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [showKey, setShowKey] = useState(false);
   const [newModelId, setNewModelId] = useState('');
   const [newProfileName, setNewProfileName] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
@@ -127,8 +132,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSelectProfile = (p: ApiKeyProfile) => {
-    const preset: EndpointPreset =
-      p.baseUrl.includes('gapgpt.ir') ? 'national' : p.baseUrl.includes('gapapi.com') ? 'cdn' : 'custom';
+    const preset: EndpointPreset = p.baseUrl.includes('gapgpt.ir')
+      ? 'national'
+      : p.baseUrl.includes('gapapi.com')
+        ? 'cdn'
+        : 'custom';
     setDraft((prev) => ({
       ...prev,
       apiKey: p.key,
@@ -139,14 +147,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTestResult(null);
   };
 
-  const handleSave = () => {
-    onSave(draft, testResult?.availableModels);
-    onClose();
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave(draft, testResult?.availableModels);
+      onClose();
+    } catch {
+      setSaveError(
+        isEn
+          ? 'Settings could not be saved. Check device storage and secure credential access.'
+          : 'تنظیمات ذخیره نشد. دسترسی به مخزن امن کلید و فضای دستگاه را بررسی کنید.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-sm animate-fade-in sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.settingsTitle}
+        tabIndex={-1}
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl"
+      >
+        {saveError && (
+          <p role="alert" className="p-4 text-sm text-red-500">
+            {saveError}
+          </p>
+        )}
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-color)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
@@ -287,7 +319,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </label>
                   <button
                     type="button"
-                    onClick={() => desktopBridge.openExternal('https://gapgpt.ir/platform-v2/tokens')}
+                    onClick={() =>
+                      desktopBridge.openExternal('https://gapgpt.ir/platform-v2/tokens')
+                    }
                     className="flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline"
                   >
                     <span>{t.getApiKeyLink}</span>
@@ -339,7 +373,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       )}
                       <div className="space-y-1">
                         {testResult.ok ? (
-                          <div>{t.connectionSuccess(testResult.latencyMs, testResult.modelsCount)}</div>
+                          <div>
+                            {t.connectionSuccess(testResult.latencyMs, testResult.modelsCount)}
+                          </div>
                         ) : (
                           <div className="whitespace-pre-wrap">{testResult.error}</div>
                         )}
@@ -386,7 +422,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             : 'border-[var(--border-color)] bg-[var(--bg-primary)]'
                         }`}
                       >
-                        <button type="button" onClick={() => handleSelectProfile(p)} className="font-medium">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectProfile(p)}
+                          className="font-medium"
+                        >
                           {p.name}
                         </button>
                         <button
@@ -411,7 +451,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">
                 <button
                   type="button"
-                  onClick={() => desktopBridge.openExternal('https://gapgpt.ir/platform-v2/pricing')}
+                  onClick={() =>
+                    desktopBridge.openExternal('https://gapgpt.ir/platform-v2/pricing')
+                  }
                   className="flex items-center gap-1 hover:text-[var(--accent)]"
                 >
                   <span>{t.modelPricingLink}</span>
@@ -524,7 +566,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         key={preset.id}
                         type="button"
-                        onClick={() => setDraft((prev) => ({ ...prev, systemPrompt: preset.prompt }))}
+                        onClick={() =>
+                          setDraft((prev) => ({ ...prev, systemPrompt: preset.prompt }))
+                        }
                         className="rounded-md border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] hover:border-[var(--accent)]"
                       >
                         {isEn ? preset.titleEn : preset.title}
@@ -554,7 +598,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     max="1.5"
                     step="0.1"
                     value={draft.temperature}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, temperature: Number(e.target.value) }))}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, temperature: Number(e.target.value) }))
+                    }
                     className="w-full accent-[var(--accent)]"
                   />
                 </div>
@@ -570,7 +616,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     step={256}
                     value={draft.maxTokens}
                     onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, maxTokens: Math.max(256, Number(e.target.value) || 4096) }))
+                      setDraft((prev) => ({
+                        ...prev,
+                        maxTokens: Math.max(256, Number(e.target.value) || 4096)
+                      }))
                     }
                     className="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-2.5 py-1 font-mono text-xs outline-none"
                   />
@@ -584,19 +633,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="checkbox"
                     checked={draft.streamEnabled}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, streamEnabled: e.target.checked }))}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, streamEnabled: e.target.checked }))
+                    }
                     className="h-4 w-4 accent-[var(--accent)]"
                   />
                 </label>
                 <label className="flex cursor-pointer items-start justify-between gap-3">
                   <div>
                     <div>{t.memoryToggleSetting}</div>
-                    <div className="mt-0.5 text-[11px] text-amber-500/90">{t.memoryToggleSettingHint}</div>
+                    <div className="mt-0.5 text-[11px] text-amber-500/90">
+                      {t.memoryToggleSettingHint}
+                    </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={draft.memoryEnabled !== false}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, memoryEnabled: e.target.checked }))}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, memoryEnabled: e.target.checked }))
+                    }
                     className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                   />
                 </label>
@@ -605,7 +660,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="checkbox"
                     checked={draft.sendOnEnter}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, sendOnEnter: e.target.checked }))}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, sendOnEnter: e.target.checked }))
+                    }
                     className="h-4 w-4 accent-[var(--accent)]"
                   />
                 </label>
@@ -646,6 +703,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
             <button
               type="button"
+              disabled={saving}
               onClick={handleSave}
               className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[var(--accent-hover)]"
             >

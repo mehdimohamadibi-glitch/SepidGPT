@@ -1,157 +1,144 @@
 <div dir="rtl">
 
-# سپید جی‌پی‌تی (SepidGPT) — دستیار هوشمند فوق‌سبک ویندوز و اندروید برای شرایط نت ملی 🇮🇷
+# سپید | SepidGPT
 
-یک کلاینت مدرن، فوق‌سبک و متن‌باز برای **ویندوز (Tauri v2 + WebView2)** و **اندروید (Capacitor)** با رابط کاربری الهام‌گرفته از **ChatGPT** و **Claude**؛ طراحی‌شده برای کارکرد روان با زبان فارسی، رندر زنده استریم (Streaming)، فرمول‌های ریاضی و مدارهای مهندسی، و اتصال پایدار به سرویس **[گپ‌جی‌پی‌تی (GapGPT)](https://gapgpt.ir)** بدون نیاز به VPN در شرایط اینترنت ملی یا اضطراری.
+**یک فضای ساده برای گفت‌وگو، حل مسئله و ساختن.**
 
----
+کلاینت متن‌باز فارسی و انگلیسی برای APIهای سازگار با OpenAI، با تمرکز بر نمایش خوانای ریاضی، مدار و تصویر. ساخته‌شده با **React، TypeScript، Tauri و Capacitor** برای وب، ویندوز و اندروید.
 
-## ✨ ویژگی‌های کلیدی
+سپید برای سرویس‌های واسطه‌ای مانند [گپ‌جی‌پی‌تی](https://gapgpt.ir) طراحی شده است. پاسخ‌ها روی سرور ارائه‌دهنده تولید می‌شوند؛ برنامه مدل محلی یا API رایگان ارائه نمی‌کند. کارکرد در اینترنت ملی به در دسترس بودن دامنهٔ API، DNS و زیرساخت ارائه‌دهنده بستگی دارد و تضمین‌شدنی نیست.
 
-### 1. فوق‌سبک و بهینه (مهاجرت از Electron به Tauri v2)
-- حذف کامل موتور سنگین Electron (~۱۲۲ مگابایت) و جایگزینی با **Tauri v2** (بک‌اند بومی **Rust** + **WebView2** ویندوز) برای دستیابی به نصابی چندمگابایتی، اجرای سریع‌تر و مصرف حافظه بسیار کمتر
-- بسته‌بندی فقط زیرمجموعه‌های مورد نیاز فونت‌های آفلاین **Vazirmatn** (عربی/فارسی و لاتین) و **JetBrains Mono** (لاتین) بدون فونت‌های اضافی غیرلازم
-- ذخیره‌سازی پایدار تنظیمات و تاریخچه گفتگوها به‌صورت بومی روی ویندوز و موبایل
+## بدون کلید API امتحان کن
 
-### 2. راهنمای ساده شروع کار و آماده برای نت ملی
-- دارای **بخش راهنمای ساده ۴ مرحله‌ای** در اولین ورود کاربر و تب اختصاصی **«راهنمای استفاده»** داخل تنظیمات + لینک مستقیم به **[مخزن گیت‌هاب پروژه](https://github.com/mehdimohamadibi-glitch/MeliGPT)**
-- **تنظیم پیش‌فرض روی سرور مستقیم ایران** (`https://api.gapgpt.ir/v1`) و امکان سوئیچ به **CDN** (`https://api.gapapi.com/v1`) یا سرور دلخواه OpenAI-compatible
-- چند پروفایل کلید API، دکمه **تست اتصال و سنجش پینگ (Latency)** و همگام‌سازی خودکار فهرست مدل‌ها
+در صفحهٔ شروع، **«دیدن نمونهٔ گفت‌وگو»** را انتخاب کن. نمونهٔ نیم‌جمع‌کننده شامل فرمول بولی، جدول درستی، شماتیک SVG، نمودار Mermaid و کد پایتون است. نمونه همراه برنامه است و پاسخ زندهٔ مدل نیست.
 
-### 3. کاتالوگ ۱۰۵ مدل گپ‌جی‌پی‌تی + امکانات چندرسانه‌ای
-- مدل‌های **OpenAI**، **Anthropic Claude**، **Google Gemini**، **DeepSeek** و سایر ارائه‌دهندگان همراه با جستجو، فیلتر ارائه‌دهنده، ستاره‌دار کردن مدل‌ها و افزودن Model ID دلخواه
-- **گفتگو (Chat)** با استریم زنده (SSE)، توقف تولید، ارسال تصویر/فایل (Vision)، ویرایش پیام و تولید مجدد
-- **تولید و ویرایش تصویر (Text-to-Image & Image-to-Image)**
-- **تبدیل صوت به متن (STT)** با `gapgpt/whisper-1` و **ضبط مستقیم صدا با میکروفون**
-- **تبدیل متن به صوت (TTS)** با `gemini-3.8-flash-tts` و **بردار متنی (Embeddings)** با `gemini-embedding-2`
+برای استفادهٔ واقعی، کلید را از ارائه‌دهنده بگیر، در «تنظیمات اتصال» آدرس پایه و کلید را وارد کن و «تست اتصال» را بزن. آدرس پیش‌فرض پروژه `https://api.gapgpt.ir/v1` است؛ آدرس فعلی را از ارائه‌دهنده بررسی کن. مدل‌های در دسترس حسابت از `/models` دریافت می‌شوند. هزینه و قابلیت‌ها به سرویس و مدل انتخاب‌شده وابسته است.
 
-### 4. نمایشگر حرفه‌ای ریاضی، جدول، مدار و تصاویر
-- **رندر حرفه‌ای فرمول‌های ریاضی با `KaTeX`** درون کادرهای مرتب مشابه Word
-- **جدول‌های خوانا** همراه با دکمه کپی، و **نمایش مدارهای الکترونیکی و نمودارها** (`SVG`، `Mermaid` و `ASCII`) در [DiagramBlock.tsx](src/components/DiagramBlock.tsx)
-- **نمایشگر تمام‌صفحه تصاویر (Lightbox)** با فول‌اسکرین، زوم روی موس و کشیدن لمسی در [ImageLightboxModal.tsx](src/components/ImageLightboxModal.tsx)
+## امکانات
 
-### 5. تجربه موبایلی و بهره‌وری بهینه
-- **بهینه‌سازی کامل اندروید:** رعایت بومی فاصله نوار وضعیت (Status Bar)، ناچ دوربین، نوار ناوبری پایین و کیبورد با `SystemBars`؛ اسکرول لمسی روان در تمام صفحات
-- **رفتار هوشمند کلید Enter:** در نسخه موبایل و اندروید، زدن Enter به **خط جدید** می‌رود و پیام فقط با دکمه ارسال فرستاده می‌شود؛ در ویندوز دسکتاپ کلید Enter پیام را ارسال می‌کند (`Shift+Enter` خط جدید)
-- **حافظه گفتگو قابل تنظیم** + **مدیریت اسکیل‌ها** + **سطل آشغال** با بازیابی و حذف دائمی
+| بخش | رفتار |
+| --- | --- |
+| گفت‌وگو | استریم SSE، توقف درخواست، ویرایش پیام، تولید مجدد، تغییر مدل با حفظ تاریخچه |
+| فارسی و انگلیسی | RTL/LTR، تشخیص جهت متن، فونت وزیرمتن همراه برنامه |
+| ریاضی | KaTeX، فرمول درون متن و مستقل، پشتیبانی از `$…$`، `$$…$$`، `\(…\)` و `\[…\]` |
+| مدار و نمودار | SVG پاک‌سازی‌شده در تصویر ایزوله، Mermaid و مدار متنی با حفظ فاصله‌ها |
+| تصویر | پیوست، تصویر تولیدشده و تصویر Markdown؛ زوم با موس و دو انگشت، کشیدن و ذخیره |
+| فایل | تصویر و فایل متنی/کد با محدودیت روشن حجم و تعداد؛ بدون خواندن فایل باینری به‌عنوان متن |
+| تاریخچه | جست‌وجو، تغییر نام، سنجاق، سطل آشغال، خروجی Markdown و پشتیبان JSON |
+| حافظهٔ مدل | کل گفتگو، تعداد محدود پیام یا فقط پیام فعلی؛ کنترل مصرف توکن |
+| چندرسانه‌ای | تصویر، ویدیو، گفتار به متن، متن به صوت و بردار، در صورت پشتیبانی ارائه‌دهنده |
+| ظاهر | حالت روشن و تیره، چیدمان واکنش‌گرا، مدیریت فوکوس پنجره‌ها و کاهش حرکت مطابق تنظیم سیستم |
 
----
+روی دسکتاپ، Enter پیام را می‌فرستد و Shift+Enter خط جدید می‌سازد؛ در موبایل، Enter خط جدید است. تنظیم ارسال با Enter قابل تغییر است. تأیید تایپ با IME باعث ارسال ناخواسته نمی‌شود.
 
-## 🚀 راهنمای استفاده خیلی ساده (شروع کار در ۴ قدم)
+## تاریخچه و حریم خصوصی
 
-1. وارد سایت [`gapgpt.ir`](https://gapgpt.ir) شوید و **ثبت‌نام یا ورود** کنید.
-2. از منوی سایت وارد بخش **«پلتفرم توسعه‌دهندگان» (Developers)** شوید.
-3. به قسمت **«کلیدهای API»** بروید، یک کلید بسازید و کد آن (`sk-...`) را کپی کنید.
-4. در **سپید جی‌پی‌تی** وارد **تنظیمات ← اتصال و کلید API** شوید، سرور **نت ملی** را انتخاب کنید، کلید را بگذارید، **تست اتصال** بزنید و ذخیره کنید!
+در Tauri، تاریخچه در مسیر دادهٔ برنامه ذخیره می‌شود. در وب و اندروید از **IndexedDB** استفاده می‌شود؛ پیوست‌ها در مخزن جدا با شناسه ذخیره می‌شوند و رکورد چت فقط ارجاع دارد؛ تاریخچهٔ قدیمی localStorage خودکار منتقل می‌شود. خطای بارگذاری یا ذخیره به کاربر اعلام می‌شود. اگر تاریخچه نامعتبر باشد، ذخیرهٔ خودکار متوقف می‌شود تا دادهٔ قبلی بازنویسی نشود.
 
----
+«پشتیبان‌گیری و بازیابی» در منوی کناری، چت‌ها، پیوست‌ها و سطل آشغال را در JSON صادر می‌کند. **تنظیمات اتصال و کلیدهای API** در خروجی نیستند؛ محتوای خود چت‌ها ممکن است خصوصی باشد. بازیابی ساختار فایل را بررسی می‌کند، موارد جدید را اضافه می‌کند و شناسه‌های تکراری را دست‌نخورده نگه می‌دارد. وارد کردن فایل تا ۵۰ مگابایت پشتیبانی می‌شود؛ هنگام تولید پاسخ، بازیابی موقتاً غیرفعال است.
 
-## 🛠️ اجرا و ساخت از سورس (ویندوز Tauri و اندروید)
+کلید فعال و کلیدهای پروفایل در ویندوز با **Windows Credential Manager** و در اندروید با **Android Keystore** نگه‌داری می‌شوند؛ مهاجرت کلیدهای قدیمی پس از ذخیرهٔ امن موفق انجام می‌شود. تاریخچه و کلیدهای نسخهٔ وب رمزگذاری در حالت ذخیره ندارند. کلید در تنظیمات محلی نگه‌داری می‌شود و هنگام درخواست به سرور API انتخاب‌شده ارسال می‌شود. فونت‌ها و موتور رندر از CDN عمومی دریافت نمی‌شوند. تصویر با URL خارجی همچنان به میزبانش نیاز دارد و ممکن است منقضی شود؛ برای نگهداری دائمی از «ذخیره تصویر» استفاده کن.
 
-پیش‌نیازها: **Node.js 24+** (برای بیلد محلی دسکتاپ: **Rust + MSVC Build Tools**، و برای بیلد محلی اندروید: **Android SDK / Android Studio + Java 21**)
+## کم‌حجم بودن
 
-```bash
-# نصب وابستگی‌ها
-npm install
+- Tauri از WebView سیستم استفاده می‌کند و Chromium را همراه نصاب بسته‌بندی نمی‌کند.
+- تنظیمات، نمایشگر تصویر، Markdown و موتور نمودار هنگام نیاز بارگذاری می‌شوند.
+- فقط فونت‌های WOFF2 در خروجی قرار می‌گیرند؛ همهٔ فونت‌ها محلی‌اند.
+- **Mermaid Tiny** محلی برای کاهش حجم استفاده می‌شود. فلوچارت و نمودارهای متداول پشتیبانی می‌شوند؛ Mindmap، Architecture، ELK و فرمول‌های داخلی Mermaid در این نسخه موجود نیستند. ریاضی متن گفتگو همچنان با KaTeX نمایش داده می‌شود.
+- اندازهٔ RAM، نصاب ویندوز و APK باید روی بیلد نهایی اندازه‌گیری شود؛ اندازهٔ خروجی وب معادل اندازهٔ نصاب نیست.
 
-# بررسی تایپ‌های TypeScript
-npm run typecheck
+## اجرا و ساخت
 
-# اجرای نسخه توسعه وب
-npm run dev
+پیش‌نیاز: **Node.js 24+** و npm.
 
-# اجرای نسخه توسعه دسکتاپ (Tauri)
+```sh
+npm ci
+npm run dev        # http://localhost:5173
+npm run typecheck  # بررسی TypeScript
+npm test           # تست‌های رگرسیون
+npm run build      # خروجی وب در dist/
+npm run preview    # مشاهدهٔ خروجی ساخته‌شده
+npm run check      # تایپ، تست و بیلد
+```
+
+ویندوز به Rust stable، MSVC Build Tools و WebView2 نیاز دارد:
+
+```sh
 npm run dev:tauri
-
-# ساخت فایل نصابی سبک ویندوز (.exe با Tauri)
 npm run build:tauri
 ```
 
-### 📱 ساخت نسخه اندروید (`.apk`)
+اندروید به Java 21 و Android SDK سازگار با پروژه نیاز دارد:
 
-```bash
-# بیلد وب و همگام‌سازی با پروژه اندروید
+```sh
 npm run android:sync
-
-# باز کردن پروژه در Android Studio
 npm run android:open
-```
-
-یا ساخت مستقیم APK در محیط دارای Android SDK:
-
-```bash
-cd android
+# داخل پوشه android:
 ./gradlew assembleDebug
 ```
 
-### ⚙️ ساخت خودکار و انتشار Release روی گیت‌هاب
+در ویندوز از `gradlew.bat assembleDebug` استفاده کن. APK دیباگ برای آزمایش است؛ انتشار رسمی به امضا و تنظیمات ریلیز نیاز دارد.
 
-فایل [build.yml](.github/workflows/build.yml) به‌طور خودکار:
-1. فایل نصابی سبک **ویندوز (`SepidGPT-Windows`)** را با **Tauri v2** می‌سازد.
-2. فایل نصب **اندروید (`SepidGPT-Android-APK`)** را می‌سازد.
-3. هنگام پوش‌کردن تگ نسخه (`v*`)، هر دو فایل را مستقیماً در بخش **Releases** گیت‌هاب منتشر می‌کند.
-
----
-
-## 📁 ساختار پروژه
+## معماری و کیفیت
 
 ```text
-├── .github/workflows/
-│   └── build.yml                # ورک‌فلو ساخت خودکار ویندوز (Tauri) و اندروید (.apk)
-├── android/                     # پروژه بومی Capacitor اندروید با آیکون و SystemBars بهینه
-├── build/
-│   └── icon.png                 # لوگوی اصلی SepidGPT
-├── src-tauri/                   # هسته سبک Rust و پیکربندی Tauri v2 (جایگزین Electron)
-│   ├── src/
-│   │   ├── lib.rs               # دستورات امن ذخیره فایل/تنظیمات و دیالوگ بومی ویندوز
-│   │   └── main.rs              # نقطه ورود ویندوز
-│   ├── capabilities/
-│   │   └── default.json         # مجوزهای امنیتی Tauri v2
-│   ├── icons/                   # آیکون‌های دسکتاپ ویندوز
-│   ├── Cargo.toml               # وابستگی‌های Rust با پروفایل کم‌حجم Release
-│   └── tauri.conf.json          # تنظیمات پنجره و نصابی NSIS
-├── src/
-│   ├── assets/sepid-logo.png    # لوگوی درون‌برنامه‌ای SepidGPT
-│   ├── components/
-│   │   ├── Composer.tsx         # کادر ارسال پیام (تشخیص Enter موبایل/دسکتاپ + ضبط صدا)
-│   │   ├── DeleteChatModal.tsx  # مدیریت سطل آشغال و حذف دائمی
-│   │   ├── DiagramBlock.tsx     # رندر مدارهای SVG، Mermaid و نمودارهای ASCII
-│   │   ├── ImageLightboxModal.tsx # نمایشگر تصویر تمام‌صفحه با زوم و کشیدن لمسی
-│   │   ├── MarkdownRenderer.tsx # رندر Markdown، جدول، کد و جعبه‌های ریاضی KaTeX
-│   │   ├── MessageItem.tsx      # نمایش پیام‌ها، تصاویر تولیدی و پخش‌کننده صوت TTS
-│   │   ├── ModelPicker.tsx      # انتخاب‌گر مدل و باتم‌شیت موبایلی
-│   │   ├── SettingsModal.tsx    # تنظیمات اتصال، رفتار و تب راهنمای استفاده
-│   │   ├── Sidebar.tsx          # نوار کناری واکنش‌گرا + دسترسی سریع راهنما و گیت‌هاب
-│   │   ├── SkillsModal.tsx      # مدیریت و فعال‌سازی اسکیل‌ها
-│   │   ├── UsageGuideSection.tsx # راهنمای ساده ۴ مرحله‌ای + لینک گیت‌هاب
-│   │   └── WelcomeView.tsx      # صفحه خوش‌آمدگویی با لوگو و راهنمای سریع
-│   ├── constants/models.ts      # کاتالوگ ۱۰۵ مدل GapGPT و پرامپت‌ها
-│   ├── i18n/translations.ts     # ترجمه‌های دوزبانه فارسی و انگلیسی
-│   ├── services/bridge.ts       # لایه یکپارچه ارتباطی برای Tauri، Android و Web
-│   ├── types/index.ts           # تایپ‌های TypeScript
-│   ├── App.tsx                  # منطق اصلی، راهنمای اولین ورود و هدر
-│   └── index.css                # استایل Tailwind، زیرمجموعه بهینه فونت‌ها و تم تیره/روشن
-├── capacitor.config.ts          # پیکربندی Capacitor و SystemBars بومی اندروید
-├── vite.config.ts               # پیکربندی بهینه‌سازی باندل Vite
-└── package.json                 # اسکریپت‌ها و وابستگی‌ها
+src/App.tsx               مدیریت گفتگو، مدل و وضعیت درخواست
+src/components/           رابط، Markdown، مدار، تصویر و پشتیبان
+src/services/bridge.ts    یکپارچه‌سازی پلتفرم و ذخیره‌سازی
+src/services/providers/  آداپتور OpenAI-compatible
+src/services/credentials.ts مخزن امن کلیدهای بومی
+src/services/assets.ts    تفکیک پیوست از تاریخچه
+src/services/conversation.ts ساخت پیام و پرامپت
+src/hooks/useChatEvents.ts رویدادهای پاسخ و وضعیت درخواست
+src/services/stream.ts    پردازش SSE و پایان/قطع پاسخ
+src/services/storage.ts   IndexedDB و صف ذخیره
+src/services/backup.ts    اعتبارسنجی و ادغام پشتیبان
+src/services/diagrams.ts  موتور محلی Mermaid و پاک‌سازی SVG
+src/hooks/useDialog.ts    فوکوس و صفحه‌کلید پنجره‌ها
+src/constants/demo.ts     نمونهٔ بدون API
+tests/                   Vitest و jsdom
+src-tauri/               پوستهٔ ویندوز با Rust
+android/                 پوستهٔ اندروید با Capacitor
 ```
 
----
+تست‌ها قطعه‌قطعه شدن بایت‌های فارسی در SSE، پایان بدون newline، خطای API، قطع ارتباط، پاسخ JSON، توقف، پشتیبان، ترتیب ذخیره، پیوست حجیم، فرمول، جدول، کد، SVG و زوم دو انگشتی را بررسی می‌کنند. نتایج و محدودیت‌های بررسی در [گزارش اعتبارسنجی](docs/validation.md) ثبت شده‌اند.
 
-## 📄 لایسنس
+[GitHub Actions](.github/workflows/build.yml) بررسی کیفیت، خروجی وب، نصاب ویندوز و APK اندروید را می‌سازد. انتشار تگ `v*` پس از موفقیت بررسی‌ها، فایل‌های بومی را به Release اضافه می‌کند. راهنمای مشارکت: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-این پروژه تحت مجوز [MIT](LICENSE) منتشر شده است.
+## محدودیت‌های روشن
+
+- کاتالوگ آمادهٔ مدل‌ها تضمین دسترسی نیست؛ پاسخ `/models` و حساب ارائه‌دهنده مرجع دسترسی واقعی‌اند.
+- برنامه نمایشگر است، نه شبیه‌ساز یا اعتبارسنج علمی مدار. محاسبه، مدار و کد تولیدشده نیاز به بررسی دارند.
+- PDF و Office مستقیماً استخراج نمی‌شوند؛ متن استخراج‌شده یا تصویر صفحه را بفرست.
+- نسخهٔ وب به CORS مجاز از طرف سرور API نیاز دارد. در اندروید، برای خطای اولیهٔ شبکه، مسیر HTTP بومی با پاسخ غیر استریم در نظر گرفته شده است.
+- توقف سمت کاربر تضمین لغو پردازش یا هزینهٔ سرور نیست. پس از دریافت بخشی از پاسخ، درخواست خودکار تکرار نمی‌شود.
+- تاریخچه در برنامهٔ نصب‌شده بدون شبکه قابل مشاهده است؛ پاسخ جدید به API نیاز دارد. به‌روزرسانی خودکار امضاشده تا تأمین کلید امضای ناشر فعال نیست. نسخهٔ وب service worker ندارد و باز کردن مجدد آن آفلاین تضمین نشده است.
+- تست API با پاسخ ساختگی جای آزمایش زنده با کلید معتبر را نمی‌گیرد. بیلد بومی، کیبورد و ژست‌ها به آزمایش روی دستگاه واقعی هم نیاز دارند.
+- `npm audit --omit=dev` برای بررسی وابستگی‌های زمان اجراست. ابزارهای توسعهٔ Capacitor هنوز هشدار زنجیرهٔ `plist` دارند؛ رفع اجباری با downgrade ناسازگار CLI انجام نشده است.
+
+مجوز: [MIT](LICENSE).
 
 </div>
 
----
+## English
 
-## English Summary
+**SepidGPT** is an open-source, bilingual AI API client for web, Windows (Tauri) and Android
+(Capacitor). It focuses on Persian RTL, readable KaTeX equations, Markdown tables, isolated SVG
+schematics, Mermaid diagrams and a touch-friendly image viewer. An included half-adder example
+lets reviewers explore rendering without an API key.
 
-**SepidGPT (سپید جی‌پی‌تی)** is a lightweight, open-source, bilingual (**Persian RTL / English LTR**) AI client built for **Windows Desktop (Tauri v2)** and **Android (Capacitor)** — re-engineered from Electron to Tauri v2 for dramatically smaller desktop installer size and lower memory usage, tailored for reliable access to **[GapGPT](https://gapgpt.ir)** (`https://api.gapgpt.ir/v1` National Net and `https://api.gapapi.com/v1` CDN).
+History uses native files on Tauri and IndexedDB on web/Android, with legacy migration, visible
+save failures and validated JSON backup/restore that preserves existing conversation IDs.
+Connection settings are excluded from backups. Native API keys use Windows Credential Manager or Android Keystore. Web keys and chat history are not encrypted at rest.
 
-- **Lightweight Tauri v2 Desktop**: Replaces Electron + Chromium bundling with native Windows WebView2 + Rust backend (`src-tauri/`)
-- **Minimal offline font footprint**: Ships only required `arabic` + `latin` font subsets (`Vazirmatn` & `JetBrains Mono`)
-- **Beginner-friendly onboarding & GitHub integration**: First-launch 4-step GapGPT API guide, dedicated Guide tab in Settings, and direct links to the [GitHub repository](https://github.com/mehdimohamadibi-glitch/MeliGPT)
-- **Mobile-first Android UX**: Native `SystemBars` inset handling, smooth touch scrolling, mobile Enter-as-newline (`enterKeyHint="enter"`), bottom-sheet model picker, and custom SepidGPT launcher icons
-- **105 GapGPT models & scientific rendering**: Streaming Chat, Vision, Image Gen/Edit, Whisper STT + Mic, TTS, Embeddings, KaTeX math cards, tables, SVG/Mermaid/ASCII schematics, and gesture lightbox
+Fonts and rendering scripts ship locally. Mermaid Tiny loads on demand; mindmaps, architecture,
+ELK and Mermaid's internal math are excluded to reduce the distribution. External image URLs
+can expire and require their host to be reachable.
+
+Requires Node.js 24+. Run `npm ci`, `npm run dev`, and `npm run check`. Native builds additionally
+require Rust/MSVC or Android/Java toolchains. CI validates the web app and builds native artifacts
+separately. Android artifacts in the existing workflow are debug builds.
+
+A reachable provider and a valid API account are required for live generation. Availability under
+restricted networking is not guaranteed; web usage also depends on CORS. This app renders model
+output and does not verify calculations or simulate circuits. See [CONTRIBUTING.md](CONTRIBUTING.md).

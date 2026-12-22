@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useChatEvents } from './hooks/useChatEvents';
+import { createId, buildEffectiveSystemPrompt, buildApiMessages } from './services/conversation';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   HelpCircle,
+  Archive,
+  AlertTriangle,
   Languages,
   PanelRightClose,
   PanelRightOpen,
@@ -17,8 +21,7 @@ import {
   ChatSession,
   Language,
   ModelOption,
-  SkillItem,
-  StreamEventPayload
+  SkillItem
 } from './types';
 import {
   DEFAULT_APP_SETTINGS,
@@ -37,93 +40,23 @@ import { Sidebar } from './components/Sidebar';
 import { WelcomeView } from './components/WelcomeView';
 import { MessageItem } from './components/MessageItem';
 import { Composer, ComposerMode } from './components/Composer';
-import { SettingsModal, SettingsTab } from './components/SettingsModal';
+import type { SettingsTab } from './components/SettingsModal';
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
 import { ModelPicker } from './components/ModelPicker';
-import { SkillsModal } from './components/SkillsModal';
+const SkillsModal = lazy(() =>
+  import('./components/SkillsModal').then((m) => ({ default: m.SkillsModal }))
+);
 import { DeleteChatModal } from './components/DeleteChatModal';
-import { ImageLightboxModal } from './components/ImageLightboxModal';
+const ImageLightboxModal = lazy(() =>
+  import('./components/ImageLightboxModal').then((m) => ({ default: m.ImageLightboxModal }))
+);
 import sepidLogo from './assets/sepid-logo.png';
-
-function createId(prefix = 'id'): string {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function buildEffectiveSystemPrompt(
-  baseSystemPrompt: string,
-  skills: SkillItem[],
-  activeSkillIds: string[]
-): string {
-  const parts: string[] = [];
-  if (baseSystemPrompt.trim()) {
-    parts.push(baseSystemPrompt.trim());
-  }
-
-  const activeSkills = skills.filter((s) => activeSkillIds.includes(s.id));
-  if (activeSkills.length > 0) {
-    const skillInstructions = activeSkills
-      .map((s) => `[Skill: ${s.name}]\n${s.prompt.trim()}`)
-      .join('\n\n');
-    parts.push(skillInstructions);
-  }
-
-  return parts.join('\n\n');
-}
-
-function buildApiMessages(
-  messages: ChatMessage[],
-  systemPrompt: string,
-  targetModelId: string
-): Array<{ role: string; content: unknown }> {
-  const result: Array<{ role: string; content: unknown }> = [];
-  if (systemPrompt.trim()) {
-    result.push({ role: 'system', content: systemPrompt.trim() });
-  }
-
-  const canVision = modelSupportsVision(targetModelId);
-
-  for (const msg of messages) {
-    if (msg.role === 'system' || msg.error) continue;
-    if (msg.role === 'assistant') {
-      if (msg.content) {
-        result.push({ role: 'assistant', content: msg.content });
-      }
-      continue;
-    }
-
-    const textAttachments = (msg.attachments || []).filter((a) => a.type === 'text');
-    const imageAttachments = (msg.attachments || []).filter((a) => a.type === 'image');
-
-    let combinedText = msg.content;
-    if (textAttachments.length > 0) {
-      const filesText = textAttachments
-        .map((f) => `\n\n--- Attached File: ${f.name} ---\n\`\`\`\n${f.data}\n\`\`\``)
-        .join('');
-      combinedText = `${combinedText}${filesText}`.trim();
-    }
-
-    if (imageAttachments.length > 0 && canVision) {
-      const parts: Array<Record<string, unknown>> = [];
-      if (combinedText) {
-        parts.push({ type: 'text', text: combinedText });
-      }
-      for (const img of imageAttachments) {
-        parts.push({
-          type: 'image_url',
-          image_url: { url: img.data }
-        });
-      }
-      result.push({ role: 'user', content: parts });
-    } else {
-      if (imageAttachments.length > 0 && !canVision) {
-        const names = imageAttachments.map((i) => i.name).join(', ');
-        combinedText = `${combinedText}\n[Attached image(s) from earlier turn: ${names}]`.trim();
-      }
-      result.push({ role: 'user', content: combinedText });
-    }
-  }
-
-  return result;
-}
+import { createDemoChat } from './constants/demo';
+const BackupModal = lazy(() =>
+  import('./components/BackupModal').then((m) => ({ default: m.BackupModal }))
+);
 
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -135,6 +68,10 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('connection');
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
 
   const openSettingsModal = useCallback((tab: SettingsTab = 'connection') => {
     setSettingsTab(tab);
@@ -170,36 +107,52 @@ export function App() {
 
   const t = TRANSLATIONS[settings.language || 'fa'];
 
-  const syncModelsFromApi = useCallback(async (targetSettings: AppSettings, showFeedback = false) => {
-    if (!targetSettings.apiKey.trim()) return;
-    setSyncingModels(true);
-    try {
-      const res = await desktopBridge.testConnection(targetSettings.baseUrl, targetSettings.apiKey);
-      setConnectionOk(res.ok);
-      if (res.ok && res.availableModels && res.availableModels.length > 0) {
-        setSettings((prev) => {
-          const updated = { ...prev, cachedModels: res.availableModels || prev.cachedModels };
-          desktopBridge.saveSettings(updated);
-          return updated;
-        });
-        if (showFeedback) {
-          const tr = TRANSLATIONS[targetSettings.language || 'fa'];
-          setSyncStatusText(tr.modelsSyncedCount(res.availableModels.length));
-          setTimeout(() => setSyncStatusText(null), 3000);
+  const syncModelsFromApi = useCallback(
+    async (targetSettings: AppSettings, showFeedback = false) => {
+      if (!targetSettings.apiKey.trim()) return;
+      setSyncingModels(true);
+      try {
+        const res = await desktopBridge.testConnection(
+          targetSettings.baseUrl,
+          targetSettings.apiKey
+        );
+        setConnectionOk(res.ok);
+        if (res.ok && res.availableModels && res.availableModels.length > 0) {
+          setSettings((prev) => {
+            const updated = { ...prev, cachedModels: res.availableModels || prev.cachedModels };
+            desktopBridge.saveSettings(updated);
+            return updated;
+          });
+          if (showFeedback) {
+            const tr = TRANSLATIONS[targetSettings.language || 'fa'];
+            setSyncStatusText(tr.modelsSyncedCount(res.availableModels.length));
+            setTimeout(() => setSyncStatusText(null), 3000);
+          }
         }
+      } finally {
+        setSyncingModels(false);
       }
-    } finally {
-      setSyncingModels(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   // Initial load from disk
   useEffect(() => {
     (async () => {
-      const [loadedSettings, loadedChats] = await Promise.all([
-        desktopBridge.getSettings(),
-        desktopBridge.loadChats()
-      ]);
+      let loadedSettings = DEFAULT_APP_SETTINGS;
+      try {
+        loadedSettings = await desktopBridge.getSettings();
+      } catch {
+        setStorageError('credentials');
+      }
+      let loadedChats: ChatSession[] = [];
+      let historyLoaded = false;
+      try {
+        loadedChats = await desktopBridge.loadChats();
+        historyLoaded = true;
+      } catch {
+        setStorageError('load');
+      }
       setSettings(loadedSettings);
       await desktopBridge.setTheme(loadedSettings.theme);
       desktopBridge.setLanguage(loadedSettings.language || 'fa');
@@ -209,20 +162,12 @@ export function App() {
         const sorted = [...activeList].sort((a, b) => b.updatedAt - a.updatedAt);
         setActiveChatId(sorted[0].id);
       }
-      loadedRef.current = true;
+      loadedRef.current = historyLoaded;
+      setReady(true);
 
       // Silently refresh GapGPT models & status on startup if key exists, else show friendly guide once
       if (loadedSettings.apiKey.trim()) {
         syncModelsFromApi(loadedSettings, false);
-      } else {
-        try {
-          if (!localStorage.getItem('sepidgpt_guide_seen_v1')) {
-            localStorage.setItem('sepidgpt_guide_seen_v1', '1');
-            openSettingsModal('guide');
-          }
-        } catch {
-          // Ignore storage error
-        }
       }
     })();
   }, [syncModelsFromApi, openSettingsModal]);
@@ -231,7 +176,10 @@ export function App() {
   useEffect(() => {
     if (!loadedRef.current) return;
     const timer = setTimeout(() => {
-      desktopBridge.saveChats(chats);
+      desktopBridge
+        .saveChats(chats)
+        .then(() => setStorageError(null))
+        .catch(() => setStorageError('save'));
     }, 450);
     return () => clearTimeout(timer);
   }, [chats]);
@@ -239,11 +187,18 @@ export function App() {
   useEffect(() => {
     const flush = () => {
       if (loadedRef.current) {
-        desktopBridge.saveChats(chatsRef.current);
+        void desktopBridge.saveChats(chatsRef.current).catch(() => {});
       }
     };
-    window.addEventListener('beforeunload', flush);
-    return () => window.removeEventListener('beforeunload', flush);
+    const hide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hide);
+    };
   }, []);
 
   // Keyboard shortcuts
@@ -258,73 +213,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Stream event listener
-  useEffect(() => {
-    const unsubscribe = desktopBridge.onChatStreamEvent((payload: StreamEventPayload) => {
-      setChats((prev) =>
-        prev.map((chat) => {
-          const hasTarget = chat.messages.some((m) => m.id === payload.streamId);
-          if (!hasTarget) return chat;
-
-          return {
-            ...chat,
-            updatedAt: Date.now(),
-            messages: chat.messages.map((msg) => {
-              if (msg.id !== payload.streamId) return msg;
-              if (payload.type === 'delta') {
-                return {
-                  ...msg,
-                  content: msg.content + (payload.content || '')
-                };
-              }
-              if (payload.type === 'done') {
-                return {
-                  ...msg,
-                  isStreaming: false,
-                  usage: payload.usage || msg.usage
-                };
-              }
-              if (payload.type === 'error') {
-                return {
-                  ...msg,
-                  isStreaming: false,
-                  error: payload.error || 'Error communicating with model'
-                };
-              }
-              return msg;
-            })
-          };
-        })
-      );
-
-      if (payload.type === 'done' || payload.type === 'error') {
-        setActiveStream(null);
-        setConnectionOk(payload.type === 'done');
-        // Immediate save when turn finishes
-        setTimeout(() => desktopBridge.saveChats(chatsRef.current), 20);
-      }
-    });
-
-    return unsubscribe;
-  }, []);
-
-  // Video progress event listener
-  useEffect(() => {
-    const unsubscribe = desktopBridge.onVideoProgress(({ streamId, progressText }) => {
-      setChats((prev) =>
-        prev.map((chat) => {
-          if (!chat.messages.some((m) => m.id === streamId)) return chat;
-          return {
-            ...chat,
-            messages: chat.messages.map((m) =>
-              m.id === streamId ? { ...m, progressText } : m
-            )
-          };
-        })
-      );
-    });
-    return unsubscribe;
-  }, []);
+  useChatEvents(setChats, setActiveStream, setConnectionOk, chatsRef, loadedRef, setStorageError);
 
   const activeChat = useMemo(
     () => chats.find((c) => c.id === activeChatId) || null,
@@ -343,7 +232,30 @@ export function App() {
     const el = messagesScrollRef.current;
     if (!el || !isNearBottomRef.current) return;
     el.scrollTop = el.scrollHeight;
-  }, [activeChatId, activeChat?.messages.length, activeChat?.messages[activeChat.messages.length - 1]?.content]);
+  }, [
+    activeChatId,
+    activeChat?.messages.length,
+    activeChat?.messages[activeChat.messages.length - 1]?.content
+  ]);
+
+  useEffect(() => {
+    isNearBottomRef.current = true;
+    const el = messagesScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [activeChatId]);
+
+  useEffect(() => {
+    const update = () => {
+      setOnline(navigator.onLine);
+      setConnectionOk(null);
+    };
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   // Combined model list: Curated Presets + Synced Cached Models + User Custom Models
   const allModelOptions = useMemo<ModelOption[]>(() => {
@@ -399,8 +311,8 @@ export function App() {
   const currentModelId = isTextChatModel(rawChatModel)
     ? rawChatModel
     : isTextChatModel(settings.selectedModel)
-    ? settings.selectedModel
-    : 'gpt-4o';
+      ? settings.selectedModel
+      : 'gpt-4o';
 
   const handleSaveSettings = async (updated: AppSettings, modelsFromTest?: string[]) => {
     const merged: AppSettings = {
@@ -408,10 +320,10 @@ export function App() {
       cachedModels:
         modelsFromTest && modelsFromTest.length > 0 ? modelsFromTest : updated.cachedModels
     };
+    await desktopBridge.saveSettings(merged);
     setSettings(merged);
     await desktopBridge.setTheme(merged.theme);
     desktopBridge.setLanguage(merged.language || 'fa');
-    await desktopBridge.saveSettings(merged);
     if (modelsFromTest && modelsFromTest.length > 0) {
       setConnectionOk(true);
     }
@@ -484,9 +396,7 @@ export function App() {
 
     // Keep existing chat messages intact while switching the active chat's model!
     if (activeChatId) {
-      setChats((prev) =>
-        prev.map((c) => (c.id === activeChatId ? { ...c, model: modelId } : c))
-      );
+      setChats((prev) => prev.map((c) => (c.id === activeChatId ? { ...c, model: modelId } : c)));
     }
   };
 
@@ -563,7 +473,12 @@ export function App() {
   };
 
   const runAssistantTurn = useCallback(
-    async (chatId: string, historyForApi: ChatMessage[], modelToUse: string, basePrompt: string) => {
+    async (
+      chatId: string,
+      historyForApi: ChatMessage[],
+      modelToUse: string,
+      basePrompt: string
+    ) => {
       const currentSettings = settingsRef.current;
       const assistantMsgId = createId('msg');
       const streamId = assistantMsgId;
@@ -595,7 +510,8 @@ export function App() {
       );
 
       const memEnabled = currentSettings.memoryEnabled !== false;
-      const memLimit = typeof currentSettings.memoryLimit === 'number' ? currentSettings.memoryLimit : 0;
+      const memLimit =
+        typeof currentSettings.memoryLimit === 'number' ? currentSettings.memoryLimit : 0;
 
       let messagesForContext: ChatMessage[];
       if (!memEnabled) {
@@ -650,14 +566,14 @@ export function App() {
       composerMode === 'image'
         ? settings.selectedImageModel || 'gpt-image-2'
         : composerMode === 'video'
-        ? settings.selectedVideoModel || 'sora-2'
-        : composerMode === 'stt'
-        ? settings.selectedSttModel || 'whisper-1'
-        : composerMode === 'tts'
-        ? settings.selectedTtsModel || 'tts-1'
-        : composerMode === 'embedding'
-        ? settings.selectedEmbeddingModel || 'text-embedding-3-small'
-        : currentModelId;
+          ? settings.selectedVideoModel || 'sora-2'
+          : composerMode === 'stt'
+            ? settings.selectedSttModel || 'whisper-1'
+            : composerMode === 'tts'
+              ? settings.selectedTtsModel || 'tts-1'
+              : composerMode === 'embedding'
+                ? settings.selectedEmbeddingModel || 'text-embedding-3-small'
+                : currentModelId;
 
     const userMsg: ChatMessage = {
       id: createId('msg'),
@@ -719,13 +635,18 @@ export function App() {
           c.id === targetChatId ? { ...c, messages: [...c.messages, placeholder] } : c
         )
       );
-      setActiveStream({ streamId: assistantMsgId, chatId: targetChatId, messageId: assistantMsgId });
+      setActiveStream({
+        streamId: assistantMsgId,
+        chatId: targetChatId,
+        messageId: assistantMsgId
+      });
 
       const referenceImages = attachments
         .filter((a) => a.type === 'image')
         .map((a) => ({ name: a.name, mimeType: a.mimeType, data: a.data }));
 
       const res = await desktopBridge.generateImage({
+        streamId: assistantMsgId,
         baseUrl: settings.baseUrl,
         apiKey: settings.apiKey,
         model: modelToUse,
@@ -733,6 +654,7 @@ export function App() {
         size: imageSize,
         referenceImages
       });
+      if (res.aborted) return;
 
       setChats((prev) =>
         prev.map((c) =>
@@ -783,7 +705,11 @@ export function App() {
           c.id === targetChatId ? { ...c, messages: [...c.messages, placeholder] } : c
         )
       );
-      setActiveStream({ streamId: assistantMsgId, chatId: targetChatId, messageId: assistantMsgId });
+      setActiveStream({
+        streamId: assistantMsgId,
+        chatId: targetChatId,
+        messageId: assistantMsgId
+      });
 
       const refAttachment = attachments.find((a) => a.type === 'image' || a.type === 'video');
       const referenceMedia = refAttachment
@@ -805,6 +731,7 @@ export function App() {
         seconds: videoDuration,
         referenceMedia
       });
+      if (res.aborted) return;
 
       setChats((prev) =>
         prev.map((c) =>
@@ -867,9 +794,14 @@ export function App() {
           c.id === targetChatId ? { ...c, messages: [...c.messages, placeholder] } : c
         )
       );
-      setActiveStream({ streamId: assistantMsgId, chatId: targetChatId, messageId: assistantMsgId });
+      setActiveStream({
+        streamId: assistantMsgId,
+        chatId: targetChatId,
+        messageId: assistantMsgId
+      });
 
       const res = await desktopBridge.transcribeAudio({
+        streamId: assistantMsgId,
         baseUrl: settings.baseUrl,
         apiKey: settings.apiKey,
         model: modelToUse,
@@ -877,6 +809,7 @@ export function App() {
         language: sttLanguage,
         prompt: text
       });
+      if (res.aborted) return;
 
       setChats((prev) =>
         prev.map((c) =>
@@ -926,9 +859,14 @@ export function App() {
           c.id === targetChatId ? { ...c, messages: [...c.messages, placeholder] } : c
         )
       );
-      setActiveStream({ streamId: assistantMsgId, chatId: targetChatId, messageId: assistantMsgId });
+      setActiveStream({
+        streamId: assistantMsgId,
+        chatId: targetChatId,
+        messageId: assistantMsgId
+      });
 
       const res = await desktopBridge.textToSpeech({
+        streamId: assistantMsgId,
         baseUrl: settings.baseUrl,
         apiKey: settings.apiKey,
         model: modelToUse,
@@ -936,6 +874,7 @@ export function App() {
         voice: ttsVoice,
         format: ttsFormat
       });
+      if (res.aborted) return;
 
       setChats((prev) =>
         prev.map((c) =>
@@ -994,14 +933,20 @@ export function App() {
           c.id === targetChatId ? { ...c, messages: [...c.messages, placeholder] } : c
         )
       );
-      setActiveStream({ streamId: assistantMsgId, chatId: targetChatId, messageId: assistantMsgId });
+      setActiveStream({
+        streamId: assistantMsgId,
+        chatId: targetChatId,
+        messageId: assistantMsgId
+      });
 
       const res = await desktopBridge.createEmbedding({
+        streamId: assistantMsgId,
         baseUrl: settings.baseUrl,
         apiKey: settings.apiKey,
         model: modelToUse,
         input: text
       });
+      if (res.aborted) return;
 
       setChats((prev) =>
         prev.map((c) =>
@@ -1073,9 +1018,7 @@ export function App() {
     }
     if (msgs.length === 0) return;
 
-    setChats((prev) =>
-      prev.map((c) => (c.id === activeChat.id ? { ...c, messages: msgs } : c))
-    );
+    setChats((prev) => prev.map((c) => (c.id === activeChat.id ? { ...c, messages: msgs } : c)));
     await runAssistantTurn(
       activeChat.id,
       msgs,
@@ -1090,9 +1033,9 @@ export function App() {
       const idx = activeChat.messages.findIndex((m) => m.id === messageId);
       if (idx === -1) return;
 
-      const sliced = activeChat.messages.slice(0, idx + 1).map((m, i) =>
-        i === idx ? { ...m, content: newContent } : m
-      );
+      const sliced = activeChat.messages
+        .slice(0, idx + 1)
+        .map((m, i) => (i === idx ? { ...m, content: newContent } : m));
 
       setChats((prev) =>
         prev.map((c) => (c.id === activeChat.id ? { ...c, messages: sliced } : c))
@@ -1141,7 +1084,7 @@ export function App() {
   }, [activeChat]);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="app-shell flex h-full w-full flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {/* Header */}
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 sm:h-[48px] sm:px-3.5">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
@@ -1164,7 +1107,9 @@ export function App() {
               alt="SepidGPT"
               className="h-7 w-7 shrink-0 rounded-lg object-contain shadow-sm"
             />
-            <span className="whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">{t.appTitle}</span>
+            <span className="whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">
+              {t.appTitle}
+            </span>
           </div>
 
           {/* Language Toggle */}
@@ -1201,14 +1146,22 @@ export function App() {
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <button
             type="button"
+            onClick={() => setBackupOpen(true)}
+            title={settings.language === 'fa' ? 'پشتیبان‌گیری و بازیابی' : 'Backup and restore'}
+            className="hidden h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] sm:flex"
+          >
+            <Archive size={18} />
+          </button>
+          <button
+            type="button"
             onClick={() => openSettingsModal('connection')}
             title={t.settingsAndApiKey}
             className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px] font-medium sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
               !settings.apiKey
                 ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
                 : connectionOk === false
-                ? 'border-red-500/40 bg-red-500/10 text-red-400'
-                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                  ? 'border-red-500/40 bg-red-500/10 text-red-400'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
             }`}
           >
             {!settings.apiKey ? (
@@ -1222,15 +1175,15 @@ export function App() {
               {!settings.apiKey
                 ? 'API'
                 : settings.endpointPreset === 'national'
-                ? t.nationalBadge
-                : 'CDN'}
+                  ? t.nationalBadge
+                  : 'CDN'}
             </span>
             <span className="hidden sm:inline">
               {!settings.apiKey
                 ? t.needApiKeyBadge
                 : settings.endpointPreset === 'national'
-                ? t.nationalServerShort
-                : t.cdnCustomShort}
+                  ? t.nationalServerShort
+                  : t.cdnCustomShort}
             </span>
           </button>
 
@@ -1238,7 +1191,7 @@ export function App() {
             type="button"
             onClick={() => openSettingsModal('guide')}
             title={t.usageGuideBtn}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] sm:h-9 sm:w-9"
+            className="hidden h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] sm:flex"
           >
             <HelpCircle className="h-[18px] w-[18px]" />
           </button>
@@ -1263,6 +1216,32 @@ export function App() {
         </div>
       </header>
 
+      {(!online || storageError) && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs leading-6 text-[var(--text-primary)]"
+        >
+          <AlertTriangle size={15} />
+          <span>
+            {storageError
+              ? settings.language === 'fa'
+                ? storageError === 'credentials'
+                  ? 'کلید ذخیره‌شده باز نشد. آن را دوباره در تنظیمات اتصال وارد کنید.'
+                  : storageError === 'load'
+                    ? 'تاریخچه باز نشد؛ برای جلوگیری از بازنویسی، ذخیرهٔ خودکار متوقف است.'
+                    : 'چت ذخیره نشد. فضای دستگاه را بررسی کنید و پشتیبان بگیرید.'
+                : storageError === 'load'
+                  ? 'History could not load. Automatic saving is paused to protect existing data.'
+                  : 'History could not save. Check device storage and download a backup.'
+              : settings.language === 'fa'
+                ? 'اتصال شبکه در دسترس نیست. چت‌های ذخیره‌شده همچنان قابل مشاهده‌اند.'
+                : 'You are offline. Saved conversations are still available.'}
+          </span>
+          <button className="underline" onClick={() => setBackupOpen(true)}>
+            {settings.language === 'fa' ? 'پشتیبان‌گیری' : 'Backup'}
+          </button>
+        </div>
+      )}
       {/* Main Layout */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {sidebarOpen && (
@@ -1288,9 +1267,7 @@ export function App() {
           }}
           onRequestDeleteChat={(id) => setPendingDeleteChatId(id)}
           onRestoreChat={(id) => {
-            setChats((prev) =>
-              prev.map((c) => (c.id === id ? { ...c, deletedAt: undefined } : c))
-            );
+            setChats((prev) => prev.map((c) => (c.id === id ? { ...c, deletedAt: undefined } : c)));
           }}
           onDeleteForever={(id) => {
             setChats((prev) => prev.filter((c) => c.id !== id));
@@ -1300,26 +1277,30 @@ export function App() {
             setChats((prev) => prev.filter((c) => !c.deletedAt));
           }}
           onTogglePin={(id) =>
-            setChats((prev) =>
-              prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c))
-            )
+            setChats((prev) => prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c)))
           }
           onRenameChat={(id, newTitle) =>
-            setChats((prev) =>
-              prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c))
-            )
+            setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)))
           }
           onExportChat={handleExportChat}
           onOpenSettings={() => openSettingsModal('connection')}
           onOpenGuide={() => openSettingsModal('guide')}
           onOpenSkills={() => setSkillsOpen(true)}
+          onOpenBackup={() => setBackupOpen(true)}
           onToggleTheme={handleToggleTheme}
           onCloseMobile={() => setSidebarOpen(false)}
         />
 
         {/* Chat Workspace */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-primary)]">
-          {!activeChat || activeChat.messages.length === 0 ? (
+          {!ready ? (
+            <div
+              role="status"
+              className="grid flex-1 place-items-center text-sm text-[var(--text-muted)]"
+            >
+              {settings.language === 'fa' ? 'در حال باز کردن گفت‌وگوها…' : 'Opening conversations…'}
+            </div>
+          ) : !activeChat || activeChat.messages.length === 0 ? (
             <WelcomeView
               hasApiKey={Boolean(settings.apiKey.trim())}
               baseUrl={settings.baseUrl}
@@ -1328,6 +1309,16 @@ export function App() {
               onOpenSettings={() => openSettingsModal('connection')}
               onOpenGuide={() => openSettingsModal('guide')}
               onSelectPrompt={(prompt) => setDraftText(prompt)}
+              onOpenDemo={() => {
+                const demo = createDemoChat(settings.language);
+                setChats((prev) =>
+                  prev.some((c) => c.id === demo.id)
+                    ? prev.map((c) => (c.id === demo.id ? { ...c, deletedAt: undefined } : c))
+                    : [...prev, demo]
+                );
+                setActiveChatId(demo.id);
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }}
             />
           ) : (
             <div
@@ -1412,60 +1403,83 @@ export function App() {
         </main>
       </div>
 
-      {/* Settings & Usage Guide Modal */}
-      {settingsOpen && (
-        <SettingsModal
-          isOpen={settingsOpen}
-          initialTab={settingsTab}
-          settings={settings}
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            className="fixed inset-x-0 top-0 z-50 bg-[var(--bg-secondary)] p-3 text-center text-sm"
+          >
+            {settings.language === 'fa' ? 'در حال آماده‌سازی…' : 'Loading…'}
+          </div>
+        }
+      >
+        {/* Settings & Usage Guide Modal */}
+        {settingsOpen && (
+          <SettingsModal
+            isOpen={settingsOpen}
+            initialTab={settingsTab}
+            settings={settings}
+            t={t}
+            onClose={() => setSettingsOpen(false)}
+            onSave={handleSaveSettings}
+          />
+        )}
+
+        {/* Skills Modal */}
+        {skillsOpen && (
+          <SkillsModal
+            isOpen={skillsOpen}
+            skills={settings.skills || []}
+            activeSkillIds={settings.activeSkillIds || []}
+            language={settings.language || 'fa'}
+            t={t}
+            onClose={() => setSkillsOpen(false)}
+            onSaveSkills={handleSaveSkills}
+          />
+        )}
+
+        {/* Delete Chat / Trash Confirmation Modal */}
+        <DeleteChatModal
+          chatTitle={chats.find((c) => c.id === pendingDeleteChatId)?.title || null}
           t={t}
-          onClose={() => setSettingsOpen(false)}
-          onSave={handleSaveSettings}
+          onCancel={() => setPendingDeleteChatId(null)}
+          onMoveToTrash={() => {
+            if (!pendingDeleteChatId) return;
+            setChats((prev) =>
+              prev.map((c) =>
+                c.id === pendingDeleteChatId ? { ...c, deletedAt: Date.now(), pinned: false } : c
+              )
+            );
+            if (activeChatId === pendingDeleteChatId) setActiveChatId(null);
+            setPendingDeleteChatId(null);
+          }}
+          onDeleteForever={() => {
+            if (!pendingDeleteChatId) return;
+            setChats((prev) => prev.filter((c) => c.id !== pendingDeleteChatId));
+            if (activeChatId === pendingDeleteChatId) setActiveChatId(null);
+            setPendingDeleteChatId(null);
+          }}
         />
-      )}
 
-      {/* Skills Modal */}
-      {skillsOpen && (
-        <SkillsModal
-          isOpen={skillsOpen}
-          skills={settings.skills || []}
-          activeSkillIds={settings.activeSkillIds || []}
-          language={settings.language || 'fa'}
-          t={t}
-          onClose={() => setSkillsOpen(false)}
-          onSaveSkills={handleSaveSkills}
-        />
-      )}
-
-      {/* Delete Chat / Trash Confirmation Modal */}
-      <DeleteChatModal
-        chatTitle={chats.find((c) => c.id === pendingDeleteChatId)?.title || null}
-        t={t}
-        onCancel={() => setPendingDeleteChatId(null)}
-        onMoveToTrash={() => {
-          if (!pendingDeleteChatId) return;
-          setChats((prev) =>
-            prev.map((c) =>
-              c.id === pendingDeleteChatId ? { ...c, deletedAt: Date.now(), pinned: false } : c
-            )
-          );
-          if (activeChatId === pendingDeleteChatId) setActiveChatId(null);
-          setPendingDeleteChatId(null);
-        }}
-        onDeleteForever={() => {
-          if (!pendingDeleteChatId) return;
-          setChats((prev) => prev.filter((c) => c.id !== pendingDeleteChatId));
-          if (activeChatId === pendingDeleteChatId) setActiveChatId(null);
-          setPendingDeleteChatId(null);
-        }}
-      />
-
-      {/* Fullscreen & Zoom Image Lightbox */}
-      <ImageLightboxModal
-        image={previewImage}
-        t={t}
-        onClose={() => setPreviewImage(null)}
-      />
+        {/* Fullscreen & Zoom Image Lightbox */}
+        {previewImage && (
+          <ImageLightboxModal image={previewImage} t={t} onClose={() => setPreviewImage(null)} />
+        )}
+        {backupOpen && (
+          <BackupModal
+            chats={chats}
+            language={settings.language}
+            restoreDisabled={Boolean(activeStream)}
+            onClose={() => setBackupOpen(false)}
+            onImport={async (restored) => {
+              await desktopBridge.saveChats(restored);
+              loadedRef.current = true;
+              setStorageError(null);
+              setChats(restored);
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

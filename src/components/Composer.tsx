@@ -23,6 +23,7 @@ import { Attachment, Language, ModelOption, SkillItem } from '../types';
 import { Translations } from '../i18n/translations';
 import { isMobileDevice } from '../services/bridge';
 import { ModelPicker } from './ModelPicker';
+import { modelSupportsVision } from '../constants/models';
 
 export type ComposerMode = 'chat' | 'image' | 'video' | 'stt' | 'tts' | 'embedding';
 
@@ -81,18 +82,54 @@ interface ComposerProps {
 }
 
 const IMAGE_SIZES: Array<{ value: string; labelFa: string; labelEn: string }> = [
-  { value: '1024x1024', labelFa: '1024×1024 — مربع (1:1 • HD)', labelEn: '1024×1024 — Square (1:1 • HD)' },
-  { value: '1536x1024', labelFa: '1536×1024 — افقی (3:2 • HD)', labelEn: '1536×1024 — Landscape (3:2 • HD)' },
-  { value: '1024x1536', labelFa: '1024×1536 — عمودی (2:3 • HD)', labelEn: '1024×1536 — Portrait (2:3 • HD)' },
-  { value: '1792x1024', labelFa: '1792×1024 — عریض (16:9 • Full HD)', labelEn: '1792×1024 — Widescreen (16:9 • Full HD)' },
-  { value: '1024x1792', labelFa: '1024×1792 — استوری (9:16 • Full HD)', labelEn: '1024×1792 — Vertical (9:16 • Full HD)' }
+  {
+    value: '1024x1024',
+    labelFa: '1024×1024 — مربع (1:1 • HD)',
+    labelEn: '1024×1024 — Square (1:1 • HD)'
+  },
+  {
+    value: '1536x1024',
+    labelFa: '1536×1024 — افقی (3:2 • HD)',
+    labelEn: '1536×1024 — Landscape (3:2 • HD)'
+  },
+  {
+    value: '1024x1536',
+    labelFa: '1024×1536 — عمودی (2:3 • HD)',
+    labelEn: '1024×1536 — Portrait (2:3 • HD)'
+  },
+  {
+    value: '1792x1024',
+    labelFa: '1792×1024 — عریض (16:9 • Full HD)',
+    labelEn: '1792×1024 — Widescreen (16:9 • Full HD)'
+  },
+  {
+    value: '1024x1792',
+    labelFa: '1024×1792 — استوری (9:16 • Full HD)',
+    labelEn: '1024×1792 — Vertical (9:16 • Full HD)'
+  }
 ];
 
 const VIDEO_SIZES: Array<{ value: string; labelFa: string; labelEn: string }> = [
-  { value: '1280x720', labelFa: '1280×720 — عریض (16:9 • HD)', labelEn: '1280×720 — Landscape (16:9 • HD)' },
-  { value: '720x1280', labelFa: '720×1280 — استوری (9:16 • HD)', labelEn: '720×1280 — Portrait (9:16 • HD)' },
-  { value: '1792x1024', labelFa: '1792×1024 — سینمایی (16:9 • Full HD)', labelEn: '1792×1024 — Cinematic (16:9 • Full HD)' },
-  { value: '1024x1792', labelFa: '1024×1792 — عمودی (9:16 • Full HD)', labelEn: '1024×1792 — Vertical (9:16 • Full HD)' }
+  {
+    value: '1280x720',
+    labelFa: '1280×720 — عریض (16:9 • HD)',
+    labelEn: '1280×720 — Landscape (16:9 • HD)'
+  },
+  {
+    value: '720x1280',
+    labelFa: '720×1280 — استوری (9:16 • HD)',
+    labelEn: '720×1280 — Portrait (9:16 • HD)'
+  },
+  {
+    value: '1792x1024',
+    labelFa: '1792×1024 — سینمایی (16:9 • Full HD)',
+    labelEn: '1792×1024 — Cinematic (16:9 • Full HD)'
+  },
+  {
+    value: '1024x1792',
+    labelFa: '1024×1792 — عمودی (9:16 • Full HD)',
+    labelEn: '1024×1792 — Vertical (9:16 • Full HD)'
+  }
 ];
 
 const VIDEO_DURATIONS = ['4', '5', '8', '10', '12'];
@@ -101,9 +138,10 @@ const TTS_FORMATS = ['mp3', 'wav', 'opus'];
 const MEMORY_PRESET_LIMITS = [1, 2, 4, 6, 10];
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
 }
@@ -161,6 +199,7 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
   onOpenSettings
 }) => {
+  const [fileError, setFileError] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [skillsPopoverOpen, setSkillsPopoverOpen] = useState(false);
   const [memoryPopoverOpen, setMemoryPopoverOpen] = useState(false);
@@ -198,7 +237,14 @@ export const Composer: React.FC<ComposerProps> = ({
   }, [skillsPopoverOpen, memoryPopoverOpen]);
 
   useEffect(() => {
-    const onResize = () => setMobileInputMode(isMobileDevice());
+    const onResize = () => {
+      setMobileInputMode(isMobileDevice());
+      const el = textareaRef.current;
+      if (el) {
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+      }
+    };
     window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('resize', onResize);
@@ -267,47 +313,104 @@ export const Composer: React.FC<ComposerProps> = ({
     if (!files || files.length === 0) return;
     const loaded: Attachment[] = [];
 
+    setFileError('');
     for (const file of Array.from(files)) {
-      if (file.type.startsWith('image/')) {
-        const dataUrl = await readBlobAsDataUrl(file);
-        loaded.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          name: file.name,
-          type: 'image',
-          mimeType: file.type,
-          size: file.size,
-          data: dataUrl
-        });
-      } else if (file.type.startsWith('video/')) {
-        const dataUrl = await readBlobAsDataUrl(file);
-        loaded.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          name: file.name,
-          type: 'video',
-          mimeType: file.type,
-          size: file.size,
-          data: dataUrl
-        });
-      } else if (file.type.startsWith('audio/')) {
-        const dataUrl = await readBlobAsDataUrl(file);
-        loaded.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          name: file.name,
-          type: 'audio',
-          mimeType: file.type,
-          size: file.size,
-          data: dataUrl
-        });
-      } else if (composerMode === 'chat') {
-        const text = await file.text();
-        loaded.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          name: file.name,
-          type: 'text',
-          mimeType: file.type || 'text/plain',
-          size: file.size,
-          data: text.slice(0, 60000)
-        });
+      const kind = file.type.startsWith('image/')
+        ? 'image'
+        : file.type.startsWith('video/')
+          ? 'video'
+          : file.type.startsWith('audio/')
+            ? 'audio'
+            : 'text';
+      const supported =
+        composerMode === 'chat'
+          ? kind === 'image' || kind === 'text'
+          : composerMode === 'image'
+            ? kind === 'image'
+            : composerMode === 'video'
+              ? kind === 'image' || kind === 'video'
+              : composerMode === 'stt' && kind === 'audio';
+      if (!supported) {
+        setFileError(
+          language === 'fa'
+            ? 'این نوع فایل با حالت انتخاب‌شده سازگار نیست.'
+            : 'This file type is not supported in the selected mode.'
+        );
+        continue;
+      }
+      if (file.size > 20 * 1024 * 1024 || attachments.length + loaded.length >= 8) {
+        setFileError(
+          language === 'fa'
+            ? 'حداکثر ۸ پیوست، هر فایل تا ۲۰ مگابایت.'
+            : 'Up to 8 attachments, 20 MB per file.'
+        );
+        continue;
+      }
+      try {
+        if (file.type.startsWith('image/')) {
+          const dataUrl = await readBlobAsDataUrl(file);
+          loaded.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: file.name,
+            type: 'image',
+            mimeType: file.type,
+            size: file.size,
+            data: dataUrl
+          });
+        } else if (file.type.startsWith('video/')) {
+          const dataUrl = await readBlobAsDataUrl(file);
+          loaded.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: file.name,
+            type: 'video',
+            mimeType: file.type,
+            size: file.size,
+            data: dataUrl
+          });
+        } else if (file.type.startsWith('audio/')) {
+          const dataUrl = await readBlobAsDataUrl(file);
+          loaded.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: file.name,
+            type: 'audio',
+            mimeType: file.type,
+            size: file.size,
+            data: dataUrl
+          });
+        } else if (composerMode === 'chat') {
+          if (
+            !file.type.startsWith('text/') &&
+            !/\.(txt|md|csv|json|xml|html?|css|[cm]?[jt]sx?|py|rs|go|java|c|cpp|h|sh|ya?ml|toml|sql|log)$/i.test(
+              file.name
+            )
+          ) {
+            setFileError(
+              language === 'fa'
+                ? 'برای PDF و فایل‌های باینری، ابتدا متن را استخراج کن؛ اینجا تصویر یا فایل متنی بفرست.'
+                : 'Use images or text/code files. Extract PDF or binary text before attaching.'
+            );
+            continue;
+          }
+          if (file.size > 60000) {
+            setFileError(
+              language === 'fa'
+                ? 'فایل متنی باید کمتر از ۶۰ کیلوبایت باشد؛ فایل کامل ارسال نشده است.'
+                : 'Text files must be under 60 KB. The file was not attached.'
+            );
+            continue;
+          }
+          const text = await file.text();
+          loaded.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: file.name,
+            type: 'text',
+            mimeType: file.type || 'text/plain',
+            size: file.size,
+            data: text.slice(0, 60000)
+          });
+        }
+      } catch {
+        setFileError(language === 'fa' ? 'خواندن فایل انجام نشد.' : 'Could not read file.');
       }
     }
 
@@ -326,6 +429,18 @@ export const Composer: React.FC<ComposerProps> = ({
       return;
     }
     const trimmed = draftText.trim();
+    if (
+      composerMode === 'chat' &&
+      attachments.some((a) => a.type === 'image') &&
+      !modelSupportsVision(selectedModel)
+    ) {
+      setFileError(
+        language === 'fa'
+          ? 'برای ارسال تصویر، یک مدل دارای قابلیت Vision انتخاب کن.'
+          : 'Select a vision-capable model before sending an image.'
+      );
+      return;
+    }
     if (composerMode === 'stt') {
       if (!attachments.some((a) => a.type === 'audio')) return;
     } else if (composerMode === 'tts' || composerMode === 'embedding') {
@@ -340,6 +455,7 @@ export const Composer: React.FC<ComposerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     // On mobile/Android virtual keyboards, Enter inserts a newline; sending is explicit via the Send button
     if (isMobileDevice()) return;
     if (sendOnEnter && e.key === 'Enter' && !e.shiftKey) {
@@ -377,21 +493,21 @@ export const Composer: React.FC<ComposerProps> = ({
   const memoryWarningText = !memoryEnabled
     ? t.memoryTokenWarningOff
     : memoryLimit > 0
-    ? t.memoryTokenWarningLimited(memoryLimit)
-    : t.memoryTokenWarningOn;
+      ? t.memoryTokenWarningLimited(memoryLimit)
+      : t.memoryTokenWarningOn;
 
   const activeModeModel =
     composerMode === 'image'
       ? selectedImageModel
       : composerMode === 'video'
-      ? selectedVideoModel
-      : composerMode === 'stt'
-      ? selectedSttModel
-      : composerMode === 'tts'
-      ? selectedTtsModel
-      : composerMode === 'embedding'
-      ? selectedEmbeddingModel
-      : selectedModel;
+        ? selectedVideoModel
+        : composerMode === 'stt'
+          ? selectedSttModel
+          : composerMode === 'tts'
+            ? selectedTtsModel
+            : composerMode === 'embedding'
+              ? selectedEmbeddingModel
+              : selectedModel;
 
   const handleActiveModeModelSelect = (id: string) => {
     if (composerMode === 'image') onSelectImageModel(id);
@@ -406,52 +522,52 @@ export const Composer: React.FC<ComposerProps> = ({
     composerMode === 'image'
       ? 'Image'
       : composerMode === 'video'
-      ? 'Video'
-      : composerMode === 'stt'
-      ? 'STT'
-      : composerMode === 'tts'
-      ? 'TTS'
-      : composerMode === 'embedding'
-      ? 'Embedding'
-      : 'ALL';
+        ? 'Video'
+        : composerMode === 'stt'
+          ? 'STT'
+          : composerMode === 'tts'
+            ? 'TTS'
+            : composerMode === 'embedding'
+              ? 'Embedding'
+              : 'ALL';
 
   const acceptAttr =
     composerMode === 'image'
       ? 'image/*'
       : composerMode === 'video'
-      ? 'image/*,video/mp4,video/webm,video/quicktime'
-      : composerMode === 'stt'
-      ? 'audio/*,.mp3,.wav,.m4a,.ogg,.webm,.flac'
-      : 'image/*,.txt,.md,.json,.csv,.py,.js,.ts,.tsx,.jsx,.html,.css,.log,.yaml,.yml';
+        ? 'image/*,video/mp4,video/webm,video/quicktime'
+        : composerMode === 'stt'
+          ? 'audio/*,.mp3,.wav,.m4a,.ogg,.webm,.flac'
+          : 'image/*,.txt,.md,.json,.csv,.py,.js,.ts,.tsx,.jsx,.html,.css,.log,.yaml,.yml';
 
   const placeholderText = !hasApiKey
     ? t.placeholderNoKey
     : composerMode === 'image'
-    ? hasRefImage
-      ? t.placeholderImageEdit
-      : t.placeholderImage
-    : composerMode === 'video'
-    ? t.placeholderVideo
-    : composerMode === 'stt'
-    ? t.placeholderStt
-    : composerMode === 'tts'
-    ? t.placeholderTts
-    : composerMode === 'embedding'
-    ? t.placeholderEmbedding
-    : mobileInputMode
-    ? t.placeholderChatMobile
-    : t.placeholderChat;
+      ? hasRefImage
+        ? t.placeholderImageEdit
+        : t.placeholderImage
+      : composerMode === 'video'
+        ? t.placeholderVideo
+        : composerMode === 'stt'
+          ? t.placeholderStt
+          : composerMode === 'tts'
+            ? t.placeholderTts
+            : composerMode === 'embedding'
+              ? t.placeholderEmbedding
+              : mobileInputMode
+                ? t.placeholderChatMobile
+                : t.placeholderChat;
 
   const canSend =
     !hasApiKey ||
     (composerMode === 'stt'
       ? hasAudioAttachment
       : composerMode === 'tts' || composerMode === 'embedding'
-      ? Boolean(draftText.trim())
-      : Boolean(draftText.trim() || attachments.length > 0));
+        ? Boolean(draftText.trim())
+        : Boolean(draftText.trim() || attachments.length > 0));
 
   return (
-    <div className="mx-auto w-full max-w-3xl shrink-0 px-2 pb-2 pt-1.5 sm:px-4 sm:pb-4 sm:pt-2">
+    <div className="composer mx-auto w-full max-w-3xl shrink-0 px-2 pb-2 pt-1.5 sm:px-4 sm:pb-4 sm:pt-2">
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -814,7 +930,11 @@ export const Composer: React.FC<ComposerProps> = ({
                 className="relative flex items-center gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1.5 text-xs"
               >
                 {att.type === 'image' ? (
-                  <img src={att.data} alt={att.name} className="h-12 w-12 rounded-lg object-cover" />
+                  <img
+                    src={att.data}
+                    alt={att.name}
+                    className="h-12 w-12 rounded-lg object-cover"
+                  />
                 ) : att.type === 'video' ? (
                   <div className="flex items-center gap-1.5 px-2 py-1">
                     <Film className="h-4 w-4 text-pink-400" />
@@ -833,7 +953,9 @@ export const Composer: React.FC<ComposerProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => setAttachments((prev) => prev.filter((item) => item.id !== att.id))}
+                  onClick={() =>
+                    setAttachments((prev) => prev.filter((item) => item.id !== att.id))
+                  }
                   className="rounded-full bg-black/50 p-0.5 text-white hover:bg-red-500"
                 >
                   <X className="h-3 w-3" />
@@ -843,6 +965,11 @@ export const Composer: React.FC<ComposerProps> = ({
           </div>
         )}
 
+        {fileError && (
+          <p role="alert" className="px-2 py-2 text-xs text-red-500">
+            {fileError}
+          </p>
+        )}
         {/* Textarea */}
         <textarea
           ref={textareaRef}
@@ -854,6 +981,7 @@ export const Composer: React.FC<ComposerProps> = ({
           dir="auto"
           enterKeyHint={mobileInputMode || !sendOnEnter ? 'enter' : 'send'}
           placeholder={placeholderText}
+          aria-label={language === 'fa' ? 'متن پیام' : 'Message'}
           className="max-h-48 w-full resize-none bg-transparent px-2 py-1.5 text-[0.95rem] leading-7 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
         />
 
@@ -880,10 +1008,10 @@ export const Composer: React.FC<ComposerProps> = ({
                     composerMode === 'image'
                       ? t.attachRefImage
                       : composerMode === 'video'
-                      ? t.attachRefMedia
-                      : composerMode === 'stt'
-                      ? t.attachAudio
-                      : t.attachFile
+                        ? t.attachRefMedia
+                        : composerMode === 'stt'
+                          ? t.attachAudio
+                          : t.attachFile
                   }
                   className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
@@ -892,10 +1020,10 @@ export const Composer: React.FC<ComposerProps> = ({
                     {composerMode === 'image'
                       ? t.attachRefImage
                       : composerMode === 'video'
-                      ? t.attachRefMedia
-                      : composerMode === 'stt'
-                      ? t.attachAudio
-                      : t.attachFile}
+                        ? t.attachRefMedia
+                        : composerMode === 'stt'
+                          ? t.attachAudio
+                          : t.attachFile}
                   </span>
                 </button>
               </>
@@ -912,7 +1040,11 @@ export const Composer: React.FC<ComposerProps> = ({
                     : 'border border-emerald-500/35 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'
                 }`}
               >
-                {isRecording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-3.5 w-3.5" />}
+                {isRecording ? (
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                ) : (
+                  <Mic className="h-3.5 w-3.5" />
+                )}
                 <span>
                   {isRecording ? `${t.stopRecording} (${recordSeconds}s)` : t.recordAudio}
                 </span>

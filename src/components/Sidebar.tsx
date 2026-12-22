@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Archive,
   BookOpen,
   Check,
   Download,
@@ -44,6 +45,7 @@ interface SidebarProps {
   onOpenSettings: () => void;
   onOpenGuide: () => void;
   onOpenSkills: () => void;
+  onOpenBackup: () => void;
   onToggleTheme: () => void;
   onCloseMobile: () => void;
 }
@@ -79,6 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onOpenGuide,
   onOpenSkills,
+  onOpenBackup,
   onToggleTheme,
   onCloseMobile
 }) => {
@@ -198,7 +201,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium text-[var(--text-primary)]">{chat.title}</div>
+                      <div className="truncate font-medium text-[var(--text-primary)]">
+                        {chat.title}
+                      </div>
                       <div className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
                         {chat.messages.length} msgs
                       </div>
@@ -349,7 +354,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 }}
                                 className="rounded p-1 hover:bg-[var(--bg-primary)]"
                               >
-                                <Pin className={`h-3 w-3 ${chat.pinned ? 'text-[var(--accent)]' : ''}`} />
+                                <Pin
+                                  className={`h-3 w-3 ${chat.pinned ? 'text-[var(--accent)]' : ''}`}
+                                />
                               </button>
                               <button
                                 type="button"
@@ -388,6 +395,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Bottom Trash, Skills, Status & Settings */}
       <div className="space-y-2 border-t border-[var(--border-color)] p-3">
+        <button
+          type="button"
+          onClick={onOpenBackup}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+        >
+          <Archive size={16} />
+          <span>
+            {settings.language === 'fa' ? 'پشتیبان‌گیری و بازیابی' : 'Backup and restore'}
+          </span>
+        </button>
         {/* Trash Bin toggle */}
         <button
           type="button"
@@ -446,14 +463,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
             <div className="min-w-0 text-start">
               <div className="truncate font-medium text-[var(--text-primary)]">
-                {!hasApiKey ? t.apiNotConfigured : isNational ? t.nationalModeActive : t.cdnCustomMode}
+                {!hasApiKey
+                  ? t.apiNotConfigured
+                  : isNational
+                    ? t.nationalModeActive
+                    : t.cdnCustomMode}
               </div>
               <div className="truncate font-mono text-[10px] text-[var(--text-muted)]" dir="ltr">
                 {settings.baseUrl.replace(/^https?:\/\//, '')}
               </div>
             </div>
           </div>
-          <ShieldCheck className={`h-4 w-4 shrink-0 ${hasApiKey ? 'text-emerald-500' : 'text-[var(--text-muted)]'}`} />
+          <ShieldCheck
+            className={`h-4 w-4 shrink-0 ${hasApiKey ? 'text-emerald-500' : 'text-[var(--text-muted)]'}`}
+          />
         </button>
 
         {/* Actions Row */}
