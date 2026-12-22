@@ -5,7 +5,7 @@ Measured locally on Windows with Node.js 24.21.0. Baseline source: `d8916bd`.
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | Passed |
-| `npm test` | 29 tests passed across 6 files |
+| `npm test` | 31 tests passed across 7 files |
 | `npm run build` | Passed |
 | `git diff --check` | Passed |
 | `npm audit --omit=dev` | 0 reported vulnerabilities |

@@ -23,7 +23,7 @@ const FALLBACK_KEY = 'sepidgpt_chats_fallback_v1';
 const validateHistory = (chats: unknown) =>
   parseBackup(JSON.stringify({ app: 'SepidGPT', version: 1, chats }), Infinity);
 
-export const GITHUB_REPO_URL = 'https://github.com/mehdimohamadibi-glitch/MeliGPT';
+export const GITHUB_REPO_URL = 'https://github.com/mehdimohamadibi-glitch/SepidGPT';
 
 export const isDesktopApp = (): boolean => typeof window !== 'undefined' && isTauri();
 

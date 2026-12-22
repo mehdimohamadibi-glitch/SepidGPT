@@ -7,6 +7,7 @@ interface Vault {
   set(options: { value: string }): Promise<void>;
 }
 const androidVault = registerPlugin<Vault>('SecureCredentials');
+let locked = false;
 export const hasNativeVault = () => isTauri() || Capacitor.getPlatform() === 'android';
 export function separateCredentials(settings: AppSettings) {
   return {
@@ -22,18 +23,26 @@ export function separateCredentials(settings: AppSettings) {
   };
 }
 export async function storeCredentials(secret: string): Promise<void> {
+  if (locked && !JSON.parse(secret).apiKey)
+    throw new Error('Re-enter an API key before saving credentials.');
   if (isTauri()) await invoke('write_credentials', { value: secret });
   else await androidVault.set({ value: secret });
+  locked = false;
 }
 export async function restoreCredentials(settings: AppSettings): Promise<AppSettings> {
-  const raw = isTauri()
-    ? await invoke<string | null>('read_credentials')
-    : (await androidVault.get()).value;
-  if (!raw) return settings; // Legacy plaintext is migrated after successful vault write.
-  const secret = JSON.parse(raw) as { apiKey: string; profiles: Record<string, string> };
-  return {
-    ...settings,
-    apiKey: secret.apiKey || '',
-    profiles: settings.profiles.map((p) => ({ ...p, key: secret.profiles?.[p.id] || '' }))
-  };
+  try {
+    const raw = isTauri()
+      ? await invoke<string | null>('read_credentials')
+      : (await androidVault.get()).value;
+    if (!raw) return settings; // Legacy plaintext is migrated after successful vault write.
+    const secret = JSON.parse(raw) as { apiKey: string; profiles: Record<string, string> };
+    return {
+      ...settings,
+      apiKey: secret.apiKey || '',
+      profiles: settings.profiles.map((p) => ({ ...p, key: secret.profiles?.[p.id] || '' }))
+    };
+  } catch (error) {
+    locked = true;
+    throw error;
+  }
 }

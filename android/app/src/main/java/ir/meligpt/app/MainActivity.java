@@ -17,8 +17,8 @@ public class MainActivity extends BridgeActivity {
             SystemBarStyle.dark(bgColor),
             SystemBarStyle.dark(bgColor)
         );
-        super.onCreate(savedInstanceState);
         registerPlugin(SecureCredentialsPlugin.class);
+        super.onCreate(savedInstanceState);
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);

@@ -178,7 +178,7 @@ export function App() {
     const timer = setTimeout(() => {
       desktopBridge
         .saveChats(chats)
-        .then(() => setStorageError(null))
+        .then(() => setStorageError((current) => (current === 'credentials' ? current : null)))
         .catch(() => setStorageError('save'));
     }, 450);
     return () => clearTimeout(timer);
@@ -321,6 +321,7 @@ export function App() {
         modelsFromTest && modelsFromTest.length > 0 ? modelsFromTest : updated.cachedModels
     };
     await desktopBridge.saveSettings(merged);
+    setStorageError(null);
     setSettings(merged);
     await desktopBridge.setTheme(merged.theme);
     desktopBridge.setLanguage(merged.language || 'fa');
