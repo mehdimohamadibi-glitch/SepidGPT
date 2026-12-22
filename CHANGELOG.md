@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1
+
+- Publish the signed Android APK from the artifact subdirectory alongside Windows updates and checksums.
+- Keep the same Android and Windows update signing identities introduced in 2.2.0.
+
 ## 2.2.0
 
 - Publish Android Release APKs signed with a fixed private key; verify the signer fingerprint in CI.

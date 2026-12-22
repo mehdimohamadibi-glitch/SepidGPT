@@ -192,8 +192,9 @@ jobs:
 
       - name: Rename Android APK
         run: |
-          test -f artifacts/android/app-release.apk
-          mv artifacts/android/app-release.apk artifacts/android/SepidGPT-Android.apk
+          APK=$(find artifacts/android -type f -name app-release.apk)
+          test -f "$APK"
+          mv "$APK" artifacts/android/SepidGPT-Android.apk
 
       - name: Generate signed-updater metadata and checksums
         run: python3 scripts/release-manifest.py

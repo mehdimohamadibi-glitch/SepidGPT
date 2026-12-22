@@ -1,6 +1,6 @@
 [package]
 name = "sepidgpt"
-version = "2.2.0"
+version = "2.2.1"
 description = "SepidGPT — Lightweight Cross-Platform AI Client for GapGPT"
 authors = ["MaTiN"]
 edition = "2021"
