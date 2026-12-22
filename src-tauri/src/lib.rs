@@ -40,6 +40,21 @@ fn write_asset(app: tauri::AppHandle, id: String, data: String) -> Result<(), St
     fs::write(&temporary, data).map_err(|e| e.to_string())?;
     fs::rename(temporary, path).map_err(|e| e.to_string())
 }
+#[tauri::command]
+fn prune_assets(app: tauri::AppHandle, keep: Vec<String>) -> Result<(), String> {
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?.join("assets");
+    if !directory.exists() { return Ok(()); }
+    let retained: std::collections::HashSet<String> = keep.into_iter().collect();
+    for item in fs::read_dir(directory).map_err(|e| e.to_string())? {
+        let item = item.map_err(|e| e.to_string())?;
+        let name = item.file_name().to_string_lossy().into_owned();
+        if name.len() == 36 && name.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+            && item.file_type().map_err(|e| e.to_string())?.is_file() && !retained.contains(&name) {
+            fs::remove_file(item.path()).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
 
 fn resolve_store_path(app: &tauri::AppHandle, filename: &str) -> Result<PathBuf, String> {
     match filename {
@@ -106,7 +121,7 @@ pub fn run() {
             read_store_file,
             write_store_file,
             save_user_bytes
-            ,read_credentials, write_credentials, read_asset, write_asset
+            ,read_credentials, write_credentials, read_asset, write_asset, prune_assets
         ])
         .run(tauri::generate_context!())
         .expect("error while running SepidGPT application");

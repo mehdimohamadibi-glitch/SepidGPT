@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1
+
+- Remove orphan native attachment files only after history is safely saved.
+- Avoid resending unchanged media across the desktop IPC bridge.
+- Preserve the credential vault when native settings fail to load.
+
 ## 2.1.0
 
 - Softer rounded composer, container focus ring, quieter borders and responsive input sizing.

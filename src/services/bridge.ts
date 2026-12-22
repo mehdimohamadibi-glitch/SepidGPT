@@ -20,6 +20,7 @@ const LEGACY_SETTINGS_KEY = 'meligpt_settings_v1';
 const CHATS_STORAGE_KEY = 'sepidgpt_chats_v1';
 const LEGACY_CHATS_KEY = 'meligpt_chats_v1';
 const FALLBACK_KEY = 'sepidgpt_chats_fallback_v1';
+const nativeAssets = new Set<string>();
 const validateHistory = (chats: unknown) =>
   parseBackup(JSON.stringify({ app: 'SepidGPT', version: 1, chats }), Infinity);
 
@@ -171,8 +172,9 @@ export const desktopBridge = {
               : DEFAULT_APP_SETTINGS.favoriteModels
           };
         }
-      } catch {
-        // Fallback below
+      } catch (error) {
+        // Do not turn a corrupt native settings file into defaults and overwrite its vault.
+        throw error;
       }
     }
     try {
@@ -255,11 +257,18 @@ export const desktopBridge = {
     return queueChatSave(async () => {
       if (isDesktopApp()) {
         const { history, writes } = packHistory(snapshot);
-        for (const [id, data] of writes) await invoke('write_asset', { id, data });
+        for (const [id, data] of writes) {
+          if (!nativeAssets.has(id)) {
+            await invoke('write_asset', { id, data });
+            nativeAssets.add(id);
+          }
+        }
         await invoke('write_store_file', {
           filename: 'chats.json',
           contents: JSON.stringify(history)
         });
+        await invoke('prune_assets', { keep: [...writes.keys()] }).catch(() => {});
+        for (const id of nativeAssets) if (!writes.has(id)) nativeAssets.delete(id);
         return;
       }
       try {
